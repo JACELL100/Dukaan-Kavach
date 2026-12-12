@@ -17,35 +17,67 @@ EVENT_NS = uuid.UUID("5a1c2d3e-4f50-4617-8293-a4b5c6d7e8f9")
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def _get(url: str, params: dict) -> dict:
-    last = None
-    for i in range(3):
+HEADERS = {"User-Agent": "dukaan-kavach/1.0 (hackathon prototype)"}
+FORECAST_FIELDS = {
+    "timezone": "Asia/Kolkata", "past_days": 2, "forecast_days": 7,
+    "current": "temperature_2m,apparent_temperature,precipitation",
+    "hourly": "precipitation,temperature_2m,apparent_temperature,precipitation_probability",
+    "daily": "precipitation_sum,temperature_2m_max,temperature_2m_min,apparent_temperature_max,"
+             "precipitation_probability_max"}
+
+
+def _get(url: str, params: dict, attempts: int = 4):
+    """GET with backoff. Shared hosting IPs (e.g. Render) are often rate-limited by Open-Meteo (429)."""
+    last = "no response"
+    for i in range(attempts):
         try:
-            r = httpx.get(url, params=params, timeout=20)
+            r = httpx.get(url, params=params, timeout=20, headers=HEADERS)
             if r.status_code == 429:
-                time.sleep(2 * (i + 1))
+                last = "rate limited (429)"
+                wait = r.headers.get("Retry-After")
+                time.sleep(min(float(wait), 20) if wait and wait.isdigit() else 3 * (2 ** i))
                 continue
             r.raise_for_status()
             return r.json()
         except httpx.HTTPError as e:
-            last = e
+            last = str(e)[:160]
             time.sleep(1 + i)
     raise RuntimeError(f"Open-Meteo unavailable: {last}")
 
 
 def fetch_ward(ward: dict) -> dict:
-    return _get("https://api.open-meteo.com/v1/forecast", {
-        "latitude": ward["centroid_lat"], "longitude": ward["centroid_lon"], "timezone": "Asia/Kolkata",
-        "past_days": 2, "forecast_days": 7,
-        "current": "temperature_2m,apparent_temperature,precipitation",
-        "hourly": "precipitation,temperature_2m,apparent_temperature,precipitation_probability",
-        "daily": "precipitation_sum,temperature_2m_max,temperature_2m_min,apparent_temperature_max,"
-                 "precipitation_probability_max"})
+    return _get("https://api.open-meteo.com/v1/forecast",
+                {"latitude": ward["centroid_lat"], "longitude": ward["centroid_lon"], **FORECAST_FIELDS})
+
+
+def fetch_wards(wards: list[dict]) -> list[dict]:
+    """One request for all wards (Open-Meteo accepts comma-separated coordinates and returns a list)."""
+    js = _get("https://api.open-meteo.com/v1/forecast", {
+        "latitude": ",".join(str(w["centroid_lat"]) for w in wards),
+        "longitude": ",".join(str(w["centroid_lon"]) for w in wards), **FORECAST_FIELDS})
+    return js if isinstance(js, list) else [js]
 
 
 def risk_level(precip_mm: float | None) -> str:
     p = precip_mm or 0
     return "high" if p >= runtime.RAIN_MM else "medium" if p >= 64.5 else "low"
+
+
+_raw: dict[str, tuple[float, dict]] = {}
+
+
+def _raw_for(code: str, db) -> dict:
+    """Raw forecast for one ward; a miss refreshes ALL wards in a single Open-Meteo call (avoids 429s)."""
+    with _lock:
+        hit = _raw.get(code)
+        if hit and hit[0] > time.time():
+            return hit[1]
+    wards = db.all("select code, name, centroid_lat, centroid_lon from wards order by code")
+    exp = time.time() + 900
+    with _lock:
+        for w, js in zip(wards, fetch_wards(wards)):
+            _raw[w["code"]] = (exp, js)
+        return _raw[code][1]
 
 
 def live(ward_code: str) -> dict:
@@ -57,7 +89,7 @@ def live(ward_code: str) -> dict:
     w = db.one("select code, name, centroid_lat, centroid_lon from wards where code = :c", {"c": ward_code})
     if not w:
         return {}
-    js = fetch_ward(w)
+    js = _raw_for(w["code"], db)
     now_ist = datetime.now(IST).strftime("%Y-%m-%dT%H:00")
     h = js["hourly"]
     nxt = [{"ts": datetime.fromisoformat(t).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(),
@@ -99,8 +131,7 @@ def ingest() -> dict:
     today = date.today().isoformat()
     stats = {"wards": 0, "hourly": 0, "daily": 0, "events": 0}
     now_ist = datetime.now(IST).strftime("%Y-%m-%dT%H:00")
-    for w in wards:
-        js = fetch_ward(w)
+    for w, js in zip(wards, fetch_wards(wards)):
         h = js["hourly"]
         hrows = [(w["code"], datetime.fromisoformat(t).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(), p, tc, ap)
                  for t, p, tc, ap in zip(h["time"], h["precipitation"], h["temperature_2m"], h["apparent_temperature"])
