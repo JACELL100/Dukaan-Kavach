@@ -5,7 +5,7 @@ import logging
 import time
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Body, Depends, Header, Query
 
 from ..db import get_db
 from ..deps import ApiError, check_cron
@@ -33,9 +33,16 @@ def _run(name: str, fn, key: str | None):
     return out
 
 
+@router.get("/weather-request")
+def weather_request_job():
+    """The Open-Meteo request the cron runner should fetch and POST back to /jobs/ingest-weather."""
+    return ingest_weather.request_spec(get_db().all(ingest_weather.WARDS_SQL))
+
+
 @router.post("/ingest-weather")
-def ingest_weather_job(idempotency_key: str | None = Header(None)):
-    return _run("ingest-weather", ingest_weather.ingest, idempotency_key)
+def ingest_weather_job(body: dict | None = Body(None), idempotency_key: str | None = Header(None)):
+    forecasts = body.get("forecasts") if isinstance(body, dict) else None
+    return _run("ingest-weather", lambda: ingest_weather.ingest(forecasts), idempotency_key)
 
 
 @router.post("/ingest-news")

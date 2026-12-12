@@ -1,6 +1,7 @@
 """Real weather from Open-Meteo (forecast + GloFAS flood). Ingest job + 15-minute cached live view."""
 from __future__ import annotations
 
+import json
 import threading
 import time
 import uuid
@@ -50,12 +51,49 @@ def fetch_ward(ward: dict) -> dict:
                 {"latitude": ward["centroid_lat"], "longitude": ward["centroid_lon"], **FORECAST_FIELDS})
 
 
-def fetch_wards(wards: list[dict]) -> list[dict]:
-    """One request for all wards (Open-Meteo accepts comma-separated coordinates and returns a list)."""
-    js = _get("https://api.open-meteo.com/v1/forecast", {
-        "latitude": ",".join(str(w["centroid_lat"]) for w in wards),
-        "longitude": ",".join(str(w["centroid_lon"]) for w in wards), **FORECAST_FIELDS})
-    return js if isinstance(js, list) else [js]
+WARDS_SQL = "select code, name, centroid_lat, centroid_lon from wards order by code"
+RAW_KEY = "openmeteo_forecast_raw"
+RAW_FRESH_S = 45 * 60
+
+
+def request_spec(wards: list[dict]) -> dict:
+    """The exact Open-Meteo request for all wards. GitHub Actions fetches it (Render's shared IP is rate-limited)."""
+    return {"url": "https://api.open-meteo.com/v1/forecast",
+            "params": {"latitude": ",".join(str(w["centroid_lat"]) for w in wards),
+                       "longitude": ",".join(str(w["centroid_lon"]) for w in wards), **FORECAST_FIELDS},
+            "wards": [w["code"] for w in wards]}
+
+
+def _store_raw(forecasts: list[dict], via: str) -> None:
+    get_db().insert("app_settings", {"key": RAW_KEY, "value": json.dumps(
+        {"fetched_at": time.time(), "via": via, "forecasts": forecasts}),
+        "updated_at": datetime.now(timezone.utc).isoformat()}, on_conflict="key", update=["value", "updated_at"],
+        returning=False)
+
+
+def _load_raw() -> dict | None:
+    try:
+        v = get_db().scalar("select value from app_settings where key = :k", {"k": RAW_KEY})
+    except Exception:  # noqa: BLE001
+        return None
+    if isinstance(v, str):
+        v = json.loads(v)
+    return v if isinstance(v, dict) and v.get("forecasts") else None
+
+
+def fetch_wards(wards: list[dict], attempts: int = 4, allow_stale: bool = True) -> list[dict]:
+    """Real Open-Meteo forecast for all wards in one request. Falls back to the last stored real fetch."""
+    spec = request_spec(wards)
+    try:
+        js = _get(spec["url"], spec["params"], attempts=attempts)
+        out = js if isinstance(js, list) else [js]
+        _store_raw(out, "api")
+        return out
+    except RuntimeError:
+        stored = _load_raw()
+        if allow_stale and stored and len(stored["forecasts"]) == len(wards):
+            return stored["forecasts"]
+        raise
 
 
 def risk_level(precip_mm: float | None) -> str:
@@ -72,10 +110,15 @@ def _raw_for(code: str, db) -> dict:
         hit = _raw.get(code)
         if hit and hit[0] > time.time():
             return hit[1]
-    wards = db.all("select code, name, centroid_lat, centroid_lon from wards order by code")
+    wards = db.all(WARDS_SQL)
+    stored = _load_raw()
+    if stored and time.time() - stored["fetched_at"] < RAW_FRESH_S and len(stored["forecasts"]) == len(wards):
+        data = stored["forecasts"]
+    else:
+        data = fetch_wards(wards, attempts=1)
     exp = time.time() + 900
     with _lock:
-        for w, js in zip(wards, fetch_wards(wards)):
+        for w, js in zip(wards, data):
             _raw[w["code"]] = (exp, js)
         return _raw[code][1]
 
@@ -124,14 +167,22 @@ def live(ward_code: str) -> dict:
     return out
 
 
-def ingest() -> dict:
-    """Job: upsert real hourly + daily weather (past 2 days .. today) for all wards; create rain/heat events."""
+def ingest(forecasts: list[dict] | None = None) -> dict:
+    """Job: upsert real hourly + daily weather (past 2 days .. today) for all wards; create rain/heat events.
+    `forecasts` = the raw Open-Meteo response for request_spec(), fetched by the cron runner and pushed here."""
     db = get_db()
-    wards = db.all("select code, name, centroid_lat, centroid_lon from wards")
+    wards = db.all(WARDS_SQL)
+    if forecasts is not None:
+        if len(forecasts) != len(wards):
+            raise RuntimeError(f"expected {len(wards)} ward forecasts, got {len(forecasts)}")
+        _store_raw(forecasts, "cron-push")
+        data = forecasts
+    else:
+        data = fetch_wards(wards, allow_stale=False)
     today = date.today().isoformat()
     stats = {"wards": 0, "hourly": 0, "daily": 0, "events": 0}
     now_ist = datetime.now(IST).strftime("%Y-%m-%dT%H:00")
-    for w, js in zip(wards, fetch_wards(wards)):
+    for w, js in zip(wards, data):
         h = js["hourly"]
         hrows = [(w["code"], datetime.fromisoformat(t).replace(tzinfo=IST).astimezone(timezone.utc).isoformat(), p, tc, ap)
                  for t, p, tc, ap in zip(h["time"], h["precipitation"], h["temperature_2m"], h["apparent_temperature"])

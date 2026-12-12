@@ -34,7 +34,18 @@ jobs:
           else JOBS="ingest-weather tick-sales run-triggers"; fi
           for p in $JOBS; do
             echo "== $p"
-            curl -fsS -m 300 -X POST -H "X-Cron-Secret: $SECRET" \
-              -H "Idempotency-Key: ${{ github.run_id }}-$p" "$API/jobs/$p"
+            if [ "$p" = "ingest-weather" ]; then
+              # Render's shared IP is rate-limited by Open-Meteo, so the runner fetches the real forecast
+              # (one request for all wards) and pushes it to the API.
+              curl -fsS -m 60 -H "X-Cron-Secret: $SECRET" "$API/jobs/weather-request" > wr.json
+              URL=$(python3 -c "import json,urllib.parse;d=json.load(open('wr.json'));print(d['url']+'?'+urllib.parse.urlencode(d['params']))")
+              curl -fsS -m 60 --retry 3 --retry-delay 5 "$URL" > om.json
+              python3 -c "import json;json.dump({'forecasts':json.load(open('om.json'))},open('body.json','w'))"
+              curl -fsS -m 300 -X POST -H "X-Cron-Secret: $SECRET" -H "Content-Type: application/json" \
+                -H "Idempotency-Key: ${{ github.run_id }}-$p" --data @body.json "$API/jobs/$p"
+            else
+              curl -fsS -m 300 -X POST -H "X-Cron-Secret: $SECRET" \
+                -H "Idempotency-Key: ${{ github.run_id }}-$p" "$API/jobs/$p"
+            fi
             echo
           done
