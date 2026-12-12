@@ -18,7 +18,7 @@ Roles: `merchant` (sees only own merchant), `ops` (sees everything). "owner/ops"
 
 ### Errors
 Always `{"error": {"code": "string", "message": "human readable"}}` with an HTTP status.
-Codes: `unauthorized` (401), `forbidden` (403), `not_found` (404), `validation_error` (422),
+Codes: `method_not_allowed` (405), `unauthorized` (401), `forbidden` (403), `not_found` (404), `validation_error` (422),
 `conflict` (409), `rate_limited` (429), `upstream_unavailable` (502/503), `internal` (500, never a stack trace).
 
 ### Idempotency
@@ -182,6 +182,10 @@ Body `{"message":"Baarish mein paisa kab milega?","lang":"hi"}` (`lang` optional
 ```
 503 `upstream_unavailable` with a clear message if `GROQ_API_KEY` is not set (speech-to-text needs it).
 
+### POST /v1/assistant/tts  (optional server TTS)
+Body `{"text":"...","lang":"hi|mr|en"}` → `audio/*` bytes (Hugging Face MMS-TTS). 503 `upstream_unavailable` if
+`HF_API_TOKEN` is unset or HF has no credit. **Primary TTS is the browser's Web Speech API** — use this only as fallback.
+
 ---
 
 ## Weather (any role)
@@ -249,7 +253,10 @@ Top 10 heaviest real-rain days for the ward from the Open-Meteo ERA5 archive (20
 `{"ward_code":"L","items":[{"date":"2024-07-08","precip_mm":186.4,"apparent_tmax_c":31.2}]}`
 
 ### POST /v1/ops/replay
-Body `{"date":"2024-07-08","ward_code":"L","speed":60}` (`speed` = simulated seconds per real second; 3600 = 1 hour/s).
+Body `{"date":"2026-07-05","ward_code":"L","speed":3600}` (`speed` = simulated seconds per real second;
+3600 → 1 simulated hour per second, i.e. a 24 s replay; 72000 → ~1.2 s). Minimum 0.05 s per hour.
+Payouts from a replay carry `"replay": true` (a past day is treated as "today" for currently active policies, so the
+waiting period is bypassed for the demo only).
 ```json
 {"replay_id":"uuid","stream_url":"/v1/ops/replay/stream?replay_id=uuid","date":"2024-07-08","ward_code":"L","hours":24}
 ```
@@ -291,6 +298,9 @@ Replay writes real rows (event, trigger, payouts, emi_ledger) with `source="repl
  "assumptions":["..."]}
 ```
 
+### GET /v1/ops/fraud-flags
+`{"simulated":true,"items":[{"merchant_id","date","score","reason","display_name","ward_code"}]}` (anti-gaming, refreshed by /jobs/daily)
+
 ### GET /v1/ops/settings  /  POST /v1/ops/settings
 `{"trigger_mode":"weather_only|dual","thresholds":{"rain_mm":115.6,"heat_tmax_c":45,"heat_anomaly_c":4.5,"heat_tmax_min_c":40,"alr":0.30,"z":3,"min_merchants":20},"model_version":"...","waiting_days":7,"per_event_ward_cap_paise":...,"read_only":false}`
 POST body `{"trigger_mode":"dual"}` (only `trigger_mode` is mutable; ignored with 403 when `SETTINGS_READ_ONLY=1`).
@@ -311,3 +321,12 @@ All return `{"job":"name","ok":true,"stats":{...},"duration_ms":123}`.
 ## Realtime (Supabase, read-only from browser)
 Tables published: `events`, `triggers`, `payouts`, `emi_ledger`, `hourly_sales`. RLS restricts merchants to their own rows.
 In local SQLite mode there is no Realtime; poll `GET /v1/payouts` or use the replay SSE stream.
+
+## Ward codes
+`L` Kurla · `FN` Sion/Matunga (F/N) · `GN` Dharavi (G/N) · `KE` Andheri East (K/E) · `MW` Chembur (M/W) · `PN` Malad (P/N).
+Boundaries are the real DataMeet BMC ward polygons. 366 real OSM shop points (5 demo merchants per ward = 30).
+
+## Changelog
+- v1.0 (2026-12-12): all endpoints implemented and smoke-tested against Supabase and the SQLite fallback.
+  Added: `/v1/public/*`, `/v1/policies` (list), `/v1/triggers` (list), `/v1/ops/replay/days`, `/v1/ops/fraud-flags`,
+  `/v1/assistant/tts`, `/jobs/chain-retry`.

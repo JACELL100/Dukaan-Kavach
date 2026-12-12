@@ -1,0 +1,40 @@
+name: cron
+# Render's free plan sleeps, so scheduled jobs are driven from here (plan 11.4).
+# Repo secrets needed: API_URL (e.g. https://dukaan-kavach-api.onrender.com), CRON_SECRET.
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # weather, live sales tick, triggers (+ keeps Render and Supabase warm)
+    - cron: "7,37 * * * *"   # news every 30 min
+    - cron: "0 19 * * *"     # daily at 00:30 IST
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to run (ingest-weather, ingest-news, tick-sales, run-triggers, daily, chain-retry)"
+        required: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wake API
+        run: |
+          for i in 1 2 3 4 5 6; do curl -fsS -m 60 "${{ secrets.API_URL }}/health" && break || sleep 15; done
+      - name: Call jobs
+        env:
+          API: ${{ secrets.API_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+          SCHED: ${{ github.event.schedule }}
+          MANUAL: ${{ github.event.inputs.job }}
+        run: |
+          set -e
+          if [ -n "$MANUAL" ]; then JOBS="$MANUAL"
+          elif [ "$SCHED" = "7,37 * * * *" ]; then JOBS="ingest-news"
+          elif [ "$SCHED" = "0 19 * * *" ]; then JOBS="daily"
+          else JOBS="ingest-weather tick-sales run-triggers"; fi
+          for p in $JOBS; do
+            echo "== $p"
+            curl -fsS -m 300 -X POST -H "X-Cron-Secret: $SECRET" \
+              -H "Idempotency-Key: ${{ github.run_id }}-$p" "$API/jobs/$p"
+            echo
+          done

@@ -182,7 +182,6 @@ def fetch_elevation(shops: pd.DataFrame) -> pd.DataFrame:
 
 def fetch_pincodes(wards: dict, shops: pd.DataFrame) -> pd.DataFrame:
     print("[pincodes] India Post API")
-    loc = {}
     ward_pins: dict[str, Counter] = {c: Counter() for c in wards}
     for code, pin in shops[shops.osm_postcode.str.len() == 6][["ward_code", "osm_postcode"]].itertuples(index=False):
         ward_pins[code][pin] += 1

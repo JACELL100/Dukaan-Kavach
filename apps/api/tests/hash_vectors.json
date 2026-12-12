@@ -1,0 +1,62 @@
+[
+ {
+  "input": {
+   "a": 1
+  },
+  "canonical": "{\"a\":1}",
+  "sha256": "015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862"
+ },
+ {
+  "input": {
+   "b": 2,
+   "a": 1
+  },
+  "canonical": "{\"a\":1,\"b\":2}",
+  "sha256": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+ },
+ {
+  "input": {
+   "amount_paise": 200000,
+   "ward": "L",
+   "ok": true,
+   "none": null
+  },
+  "canonical": "{\"amount_paise\":200000,\"none\":null,\"ok\":true,\"ward\":\"L\"}",
+  "sha256": "867691aa3a4de253ea182144d6d1bfee0c322442c9749e7a3db8ba9529746516"
+ },
+ {
+  "input": {
+   "nested": {
+    "z": [
+     3,
+     2,
+     1
+    ],
+    "a": {
+     "y": "x"
+    }
+   },
+   "ts": "2026-12-12T09:00:00+00:00"
+  },
+  "canonical": "{\"nested\":{\"a\":{\"y\":\"x\"},\"z\":[3,2,1]},\"ts\":\"2026-12-12T09:00:00+00:00\"}",
+  "sha256": "39556089362d10780fd303e2502ca96ec03f2682736e360be3b28dd5bd2e360b"
+ },
+ {
+  "input": {
+   "hi": "दुकान कवच ₹2,000",
+   "emoji_free": "Kurla W"
+  },
+  "canonical": "{\"emoji_free\":\"Kurla W\",\"hi\":\"दुकान कवच ₹2,000\"}",
+  "sha256": "cccc8c5055f0bbc40e4d5f1ea04e57c268c8443a36ecc1a9c53e229d7a1aabd0"
+ },
+ {
+  "input": {
+   "neg": -5,
+   "big": 9007199254740991,
+   "empty": {},
+   "list": []
+  },
+  "canonical": "{\"big\":9007199254740991,\"empty\":{},\"list\":[],\"neg\":-5}",
+  "sha256": "f11917190cce3443db9f2664144cea40b2b434ae90a04d5cf882f653b423cb8c"
+ }
+]

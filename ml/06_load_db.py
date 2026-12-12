@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from common import ART, DATA, WARDS
+from common import ART, DATA
 
 API = Path(__file__).resolve().parents[1] / "apps" / "api"
 sys.path.insert(0, str(API))
@@ -39,6 +39,9 @@ def main() -> None:
     db = get_db()
     print("target:", db.kind)
     t0 = time.time()
+    if "--headlines-only" in sys.argv:
+        load_headlines(db)
+        return
     wards = json.loads((DATA / "wards.json").read_text())
     tables = json.loads((ART / "pricing_tables.json").read_text())
     pins = pd.read_csv(DATA / "pincodes.csv", dtype={"pincode": str})
@@ -101,6 +104,13 @@ def main() -> None:
     load("emi_ledger.parquet", "emi_ledger", ["loan_id", "merchant_id", "date", "amount_paise", "status"],
          "loan_id, date", ["amount_paise", "status"], transform=ds)
 
+    load_headlines(db)
+    db.bulk_insert("app_settings", ["key", "value"], [("trigger_mode", json.dumps("weather_only"))], "key")
+    print(f"done in {time.time() - t0:.0f}s")
+    upload_artifacts(settings)
+
+
+def load_headlines(db) -> None:
     hp = DATA / "replay_headlines.csv"
     if hp.exists():
         import uuid
@@ -112,9 +122,6 @@ def main() -> None:
         c = ["id", "date", "ward_code", "title", "url", "source", "published_at"]
         db.bulk_insert("replay_headlines", c, rows(h, c), "url", ["title", "date"])
         print("replay_headlines", len(h))
-    db.bulk_insert("app_settings", ["key", "value"], [("trigger_mode", json.dumps("weather_only"))], "key")
-    print(f"done in {time.time() - t0:.0f}s")
-    upload_artifacts(settings)
 
 
 def upload_artifacts(settings) -> None:

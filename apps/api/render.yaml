@@ -1,0 +1,54 @@
+# Render Blueprint (free web service). Render reads render.yaml from the repo root by default:
+# either copy this file to the repo root, or point the Blueprint at apps/api/render.yaml.
+services:
+  - type: web
+    name: dukaan-kavach-api
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: apps/api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: TRIGGER_MODE
+        value: weather_only
+      - key: LLM_PROVIDERS
+        value: groq,openrouter,hf
+      - key: SOLANA_RPC_URL
+        value: https://api.devnet.solana.com
+      - key: DEV_AUTH
+        value: "0"
+      # secrets: set in the Render dashboard (sync: false = never stored in git)
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: HF_API_TOKEN
+        sync: false
+      - key: XAI_API_KEY
+        sync: false
+      - key: SOLANA_KEYPAIR_JSON
+        sync: false
+      - key: PROGRAM_ID
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: OPS_EMAILS
+        sync: false

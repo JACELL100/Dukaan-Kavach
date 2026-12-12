@@ -37,7 +37,10 @@ def configured() -> list[str]:
 
 
 def order() -> list[str]:
-    return [p.strip() for p in settings.llm_providers.split(",") if p.strip() in PROVIDERS]
+    o = [p.strip() for p in settings.llm_providers.split(",") if p.strip() in PROVIDERS]
+    if settings.hf_api_token and "hf" not in o:  # HF is always the last optional fallback when a token exists
+        o.append("hf")
+    return o
 
 
 def _models(provider: str, smart: bool) -> list[str]:
