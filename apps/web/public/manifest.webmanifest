@@ -1,0 +1,9 @@
+{
+  "name": "Dukaan Kavach",
+  "short_name": "Kavach",
+  "start_url": "/m",
+  "display": "standalone",
+  "background_color": "#fbfbfd",
+  "theme_color": "#0071e3",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

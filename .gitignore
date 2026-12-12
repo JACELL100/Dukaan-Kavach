@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+*.keypair.json
+oracle.json
+node_modules/
+.next/
+__pycache__/
+.venv/
+apps/api/data/
+*.db
+keys/
+.env.deploy
+*.tsbuildinfo
+target/
+.anchor/
