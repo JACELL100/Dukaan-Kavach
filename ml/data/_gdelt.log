@@ -1,0 +1,7 @@
+[gdelt] headlines for top rain days
+   gdelt failed 2025-08-18 GET https://api.gdeltproject.org/api/v2/doc/doc failed: 429 Please limit requests to one every 5 seconds or contact kale
+   2025-08-19: 15 articles
+   2025-09-28: 15 articles
+   gdelt failed 2026-07-01 GET https://api.gdeltproject.org/api/v2/doc/doc failed: 429 Please limit requests to one every 5 seconds or contact kale
+   2026-07-05: 15 articles
+   2026-07-23: 15 articles

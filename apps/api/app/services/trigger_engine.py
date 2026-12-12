@@ -100,8 +100,9 @@ def evaluate(ward: str, d: date, mode: str | None = None, replay: bool = False, 
     else:
         upd = [k for k in t if k not in ("id", "created_at")]
         row = db.insert("triggers", t, on_conflict="ward_code, date, mode", update=upd)
-        if fired and not (existing and existing.get("chain_signature")):
-            chain.enqueue("trigger", tid)
+    # Record fired triggers on chain, including ones created before the program was deployed.
+    if row.get("fired") and not row.get("chain_signature"):
+        chain.enqueue("trigger", row["id"])
     payouts = payout_engine.pay_trigger(row, ward_row["name"], replay=replay) if (row["fired"] and pay) else []
     row["payouts_created"] = len(payouts)
     row["chain"] = chain.status_block(row.get("chain_signature"), row.get("chain_pda"), bool(row["fired"]))

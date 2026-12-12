@@ -209,8 +209,11 @@ def enqueue(kind: str, ref_id: str, background: bool = True) -> dict:
     if not settings.chain_enabled:
         return status_block(None, None)
     db = get_db()
-    rid = new_id()
     addr = pda(kind, ref_id)
+    if db.scalar("select count(*) as n from chain_receipts where kind = :k and ref_id = :r and status = 'pending'",
+                 {"k": kind, "r": ref_id}):
+        return status_block(None, addr)  # already queued; the retry job will finish it
+    rid = new_id()
     db.insert("chain_receipts", {"id": rid, "kind": kind, "ref_id": ref_id, "pda": addr,
                                  "cluster": settings.solana_cluster, "status": "pending", "attempts": 0,
                                  "created_at": datetime.now(timezone.utc).isoformat()}, returning=False)
@@ -226,6 +229,16 @@ def retry_pending(limit: int = 50) -> dict:
     if not settings.chain_enabled:
         return {"enabled": False, "retried": 0}
     db = get_db()
+    # Backfill records created before the program was deployed (never queued).
+    # Policies/payouts go on chain only for demo merchants (same rule as insurance.py / payout_engine.py).
+    demo = "merchant_id in (select id from merchants where is_demo = true)"
+    backfill = (("trigger", "fired = true"), ("policy", demo),
+                ("payout", f"policy_id in (select id from policies where {demo})"))
+    for kind, cond in backfill:
+        for r in db.all(f"select id from {_table(kind)} where {cond} and chain_signature is null "
+                        "and id not in (select ref_id from chain_receipts where kind = :k) limit :n",
+                        {"k": kind, "n": limit}):
+            enqueue(kind, r["id"], background=False)
     rows = db.all("select * from chain_receipts where status = 'pending' and attempts < 10 order by created_at "
                   "limit :n", {"n": limit})
     for r in rows:

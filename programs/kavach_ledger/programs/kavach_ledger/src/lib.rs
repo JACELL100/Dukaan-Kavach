@@ -2,7 +2,7 @@
 //! Stores hashes and amounts only; no tokens, no funds, no personal data.
 use anchor_lang::prelude::*;
 
-declare_id!("11111111111111111111111111111111");
+declare_id!("2YGG7VoEx5FzF6BVe97fAz5WajynxPXcAEbonhqjnvnQ");
 
 #[program]
 pub mod kavach_ledger {
