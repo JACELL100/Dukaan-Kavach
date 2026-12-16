@@ -16,3 +16,4 @@ target/
 .anchor/
 ml/data/
 *.log
+video/out/
