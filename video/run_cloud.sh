@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs inside the Codespace: starts API + web (dev-auth on, real Supabase), records the walkthrough, builds the MP4.
 set -e
-. ~/vv/bin/activate
+pkill -f "uvicorn app.main" || true
+. ~/vv2/bin/activate
 R=/workspaces/Dukaan-Kavach
 cd $R/apps/api
 export DEV_AUTH=1 CORS_ORIGINS=http://localhost:3000
