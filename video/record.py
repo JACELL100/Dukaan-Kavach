@@ -12,7 +12,7 @@ c.style.cssText='position:fixed;z-index:2147483647;width:20px;height:20px;border
 document.body.appendChild(c);document.addEventListener('mousemove',e=>{c.style.left=e.clientX+'px';c.style.top=e.clientY+'px'},true)};
 document.addEventListener('DOMContentLoaded',add);setInterval(add,500)})()"""
 
-SLIDE = """<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 20% 0%,#1d3b8f 0%,#0a0f24 60%);
+SLIDE = """<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 20%% 0%%,#1d3b8f 0%%,#0a0f24 60%%);
 font-family:'Noto Sans','Segoe UI',sans-serif;color:#fff"><div style="width:1080px">
 <div style="font-size:20px;letter-spacing:.18em;text-transform:uppercase;color:#7fb2ff;font-weight:600">%(kicker)s</div>
 <div style="font-size:%(tsz)spx;font-weight:700;line-height:1.08;margin:14px 0 26px">%(title)s</div>
@@ -93,7 +93,10 @@ async def main():
             "", 46))])
 
         # 3 landing
+        async def calm(v): await page.emulate_media(reduced_motion=v)
+        await calm("reduce")
         await run_scene(page, "landing", [(0, lambda: goto(page, "/")), (0.35, lambda: scroll(page, 1500, 6)), (0.8, lambda: scroll(page, -1500, 2))])
+        await calm("no-preference")
 
         # 4 onboarding
         await role("merchant")
@@ -135,7 +138,7 @@ async def main():
         async def setup_replay():
             await click(page, page.get_by_role("tab", name=re.compile("Kurla", re.I)))
             await page.select_option("select", index=0)
-            await click(page, page.get_by_role("tab", name=re.compile("1h/s")))
+            await click(page, page.get_by_role("tab", name="1h/s", exact=True))
         async def start_replay():
             await click(page, page.get_by_role("button", name=re.compile("^Replay$")))
         async def finish_replay():
