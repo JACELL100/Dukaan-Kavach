@@ -26,7 +26,10 @@ export default function Assistant() {
   const endRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(0);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [msgs, busy]);
+  useEffect(() => {
+    // Braces matter: returning scrollIntoView()'s result would make React treat it as a cleanup function and crash.
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs, busy]);
 
   const add = (m: Omit<Msg, "id">) => setMsgs((x) => [...x, { ...m, id: ++idRef.current }]);
   const answer = (r: ChatRes) => {
