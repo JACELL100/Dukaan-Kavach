@@ -50,9 +50,9 @@ for n, m in enumerate(marks):
     inputs += ["-i", f"out/audio/{m['key']}.mp3"]
     ms = int((m["t"] + 0.35) * 1000)
     filt.append(f"[{n+2}:a]adelay={ms}|{ms}[a{n}]"); labels.append(f"[a{n}]")
-v = (f"[0:v]trim=0:{T0},setpts=PTS-STARTPTS,fps=25,format=yuv420p[v0];"
+v = (f"[0:v]split=2[s0][s2];[s0]trim=0:{T0},setpts=PTS-STARTPTS,fps=25,format=yuv420p[v0];"
      f"[1:v]trim={st}:{st+S},setpts=PTS-STARTPTS,fps=25,scale=1280:720,format=yuv420p[v1];"
-     f"[0:v]trim={T1},setpts=PTS-STARTPTS,fps=25,format=yuv420p[v2];[v0][v1][v2]concat=n=3:v=1:a=0[vout]")
+     f"[s2]trim={T1},setpts=PTS-STARTPTS,fps=25,format=yuv420p[v2];[v0][v1][v2]concat=n=3:v=1:a=0[vout]")
 fc = v + ";" + ";".join(filt) + ";" + "".join(labels) + f"amix=inputs={len(marks)}:normalize=0:dropout_transition=0,volume=1.6[aout]"
 subprocess.check_call(["ffmpeg", "-loglevel", "error", "-y", "-i", "out/screen.webm", "-i", "out/clip.webm", *inputs, "-filter_complex", fc,
     "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
