@@ -34,6 +34,12 @@ async def click(page, loc, pause=0.25):
     await page.wait_for_timeout(int(pause * 1000))
     await loc.click()
 
+async def jscroll(page, total, secs):
+    """Time-bounded window scroll (used on the heavy 3D landing page where wheel events crawl)."""
+    await page.evaluate("""async ([t, s]) => { const y0 = window.scrollY, t0 = performance.now();
+      await new Promise(r => { const f = n => { const k = Math.min(1, (n - t0) / (s * 1000)); window.scrollTo(0, y0 + t * k);
+      k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); setTimeout(r, s * 1000 + 3000); }); }""", [total, secs])
+
 async def scroll(page, total, secs):
     n = max(1, int(secs * 10))
     for _ in range(n):
@@ -95,7 +101,7 @@ async def main():
         # 3 landing
         async def calm(v): await page.emulate_media(reduced_motion=v)
         await calm("reduce")
-        await run_scene(page, "landing", [(0, lambda: goto(page, "/")), (0.35, lambda: scroll(page, 1500, 6)), (0.8, lambda: scroll(page, -1500, 2))])
+        await run_scene(page, "landing", [(0, lambda: goto(page, "/")), (0.3, lambda: jscroll(page, 1500, 6)), (0.8, lambda: jscroll(page, -1500, 2))])
         await calm("no-preference")
 
         # 4 onboarding
