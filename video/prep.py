@@ -9,8 +9,17 @@ cands = db.all("""select m.id, m.display_name from merchants m
     and not exists (select 1 from policies p where p.merchant_id = m.id)
     and exists (select 1 from loans l where l.merchant_id = m.id) order by m.display_name limit 3""")
 print("candidates", cands)
-if not cands:
-    raise SystemExit("no free demo merchant with a loan and no policy")
+if not cands:  # free up one of OUR seeded dummy policies (no payouts, nothing on chain) so onboarding can be shown again
+    v = db.one("""select p.id, p.merchant_id from policies p join merchants m on m.id = p.merchant_id
+      where m.is_demo = true and m.ward_code = 'L' and m.category = 'kirana' and p.chain_signature is null
+        and not exists (select 1 from payouts y where y.policy_id = p.id)
+        and exists (select 1 from loans l where l.merchant_id = m.id) order by m.display_name limit 1""")
+    if not v:
+        raise SystemExit("no free demo merchant with a loan and no policy")
+    db.execute("delete from premiums where policy_id = :p", {"p": v["id"]})
+    db.execute("delete from policies where id = :p", {"p": v["id"]})
+    cands = db.all("select id, display_name from merchants where id = :m", {"m": v["merchant_id"]})
+    print("freed seeded dummy policy for", cands)
 m = cands[0]
 db.execute("update merchants set owner_user_id = null where owner_user_id = :u", {"u": uid})
 db.execute("update merchants set owner_user_id = :u where id = :m", {"u": uid, "m": m["id"]})
