@@ -104,8 +104,12 @@ async def main():
             for i in range(await page.locator("input[type=checkbox]").count()):
                 cb = page.locator("input[type=checkbox]").nth(i)
                 if not await cb.is_checked():
-                    await cb.check()
-            await click(page, page.get_by_role("button", name=re.compile("Accept and protect", re.I)))
+                    await cb.check(force=True)
+                if not await cb.is_checked():
+                    await cb.evaluate("e => e.click()")
+            btn = page.get_by_role("button", name=re.compile("Accept and protect", re.I))
+            await page.wait_for_function("() => [...document.querySelectorAll('button')].some(b => /Accept and protect/i.test(b.textContent) && !b.disabled)", timeout=15000)
+            await click(page, btn)
         await run_scene(page, "onboard", [
             (0, lambda: goto(page, "/m/onboard", 2500)),
             (0.22, lambda: click(page, page.get_by_role("button", name=re.compile("See my cover", re.I)))),
@@ -156,7 +160,7 @@ async def main():
         async def bg(): asyncio.create_task(api_replay(days[1]["date"]))
         await run_scene(page, "soundbox", [(0, go_soundbox), (0.3, bg)], extra=0)
         try:
-            await page.get_by_text(re.compile("Last announcement", re.I)).wait_for(timeout=45000)
+            await page.get_by_text(re.compile("Last announcement", re.I)).wait_for(timeout=30000)
         except Exception as e:
             print("soundbox announce not seen", str(e)[:100])
         marks.append({"key": "hindi", "t": round(time.monotonic() - t0, 2)})
