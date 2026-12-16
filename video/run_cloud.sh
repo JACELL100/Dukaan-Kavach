@@ -5,7 +5,7 @@ set -e
 R=/workspaces/Dukaan-Kavach
 cd $R/apps/api
 export DEV_AUTH=1 CORS_ORIGINS=http://localhost:3000
-python $R/video/prep.py
+PYTHONPATH=$R/apps/api python $R/video/prep.py
 pgrep -f "uvicorn app.main" >/dev/null || (nohup uvicorn app.main:app --port 8000 > ~/api.log 2>&1 &)
 cd $R/apps/web
 if [ ! -d .next ]; then NEXT_PUBLIC_DEV_AUTH=1 NEXT_PUBLIC_API_URL=http://localhost:8000 npm run build > ~/webbuild.log 2>&1; fi
