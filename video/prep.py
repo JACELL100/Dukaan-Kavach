@@ -9,17 +9,18 @@ cands = db.all("""select m.id, m.display_name from merchants m
     and not exists (select 1 from policies p where p.merchant_id = m.id)
     and exists (select 1 from loans l where l.merchant_id = m.id) order by m.display_name limit 3""")
 print("candidates", cands)
-if not cands:  # free up one of OUR seeded dummy policies (no payouts, nothing on chain) so onboarding can be shown again
-    v = db.one("""select p.id, p.merchant_id from policies p join merchants m on m.id = p.merchant_id
-      where m.is_demo = true and m.ward_code = 'L' and m.category = 'kirana' and p.chain_signature is null
-        and not exists (select 1 from payouts y where y.policy_id = p.id)
-        and exists (select 1 from loans l where l.merchant_id = m.id) order by m.display_name limit 1""")
+if not cands:  # none free: retire (status 'replaced', nothing deleted) the active policy of one Kurla kirana so onboarding can be shown
+    v = db.one("""select m.id, m.display_name from merchants m
+      where m.is_demo = true and m.ward_code = 'L' and m.category = 'kirana'
+        and exists (select 1 from loans l where l.merchant_id = m.id)
+        and (m.owner_user_id is null or m.owner_user_id = :u)
+      order by (select count(*) from payouts y join policies p on p.id = y.policy_id where p.merchant_id = m.id), m.display_name limit 1""",
+               {"u": uid})
     if not v:
-        raise SystemExit("no free demo merchant with a loan and no policy")
-    db.execute("delete from premiums where policy_id = :p", {"p": v["id"]})
-    db.execute("delete from policies where id = :p", {"p": v["id"]})
-    cands = db.all("select id, display_name from merchants where id = :m", {"m": v["merchant_id"]})
-    print("freed seeded dummy policy for", cands)
+        raise SystemExit("no usable demo merchant")
+    db.execute("update policies set status = 'replaced' where merchant_id = :m and status = 'active'", {"m": v["id"]})
+    cands = [v]
+    print("retired active policy for", v)
 m = cands[0]
 db.execute("update merchants set owner_user_id = null where owner_user_id = :u", {"u": uid})
 db.execute("update merchants set owner_user_id = :u where id = :m", {"u": uid, "m": m["id"]})
