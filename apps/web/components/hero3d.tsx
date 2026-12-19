@@ -45,7 +45,7 @@ function Shield({ accent, animate }: { accent: string; animate: boolean }) {
   );
 }
 
-function Rain({ count = 700, animate }: { count?: number; animate: boolean }) {
+function Rain({ count = 700, animate, dark = true }: { count?: number; animate: boolean; dark?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const drops = useMemo(
     () => Array.from({ length: count }, () => ({ x: (Math.random() - 0.5) * 12, y: Math.random() * 10 - 5, z: (Math.random() - 0.5) * 6 - 2, v: 3 + Math.random() * 3 })),
@@ -73,7 +73,7 @@ function Rain({ count = 700, animate }: { count?: number; animate: boolean }) {
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, count]}>
       <boxGeometry args={[0.008, 0.22, 0.008]} />
-      <meshBasicMaterial color="#c9d2e3" transparent opacity={0.35} />
+      <meshBasicMaterial color={dark ? "#c9d2e3" : "#3b4a66"} transparent opacity={dark ? 0.35 : 0.42} />
     </instancedMesh>
   );
 }
@@ -97,12 +97,12 @@ function Rings({ animate }: { animate: boolean }) {
   );
 }
 
-export default function Hero3D({ accent, reduced }: { accent: string; reduced: boolean }) {
+export default function Hero3D({ accent, reduced, dark = true }: { accent: string; reduced: boolean; dark?: boolean }) {
   return (
     <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0, 7.2], fov: 40 }} frameloop={reduced ? "demand" : "always"} gl={{ antialias: true, alpha: true }}>
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 4, 5]} intensity={1.4} />
-      <Rain animate={!reduced} />
+      <Rain animate={!reduced} dark={dark} />
       <Float enabled={!reduced} speed={1.2} rotationIntensity={0.25} floatIntensity={0.6}>
         <Shield accent={accent} animate={!reduced} />
         <Rings animate={!reduced} />

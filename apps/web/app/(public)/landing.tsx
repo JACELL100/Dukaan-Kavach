@@ -16,6 +16,7 @@ import { Badge, Button, ButtonLink, Card, ErrorState, SimulatedBadge, Skeleton }
 import { Laptop, LaptopScreen, Phone, PhoneScreen, Tilt } from "@/components/devices";
 import { Segmented } from "@/components/segmented";
 import { useSession } from "@/components/session";
+import { useIsDark } from "@/components/theme";
 import { cn } from "@/components/cn";
 
 const Hero3D = dynamic(() => import("@/components/hero3d"), { ssr: false, loading: () => <div className="size-full" /> });
@@ -70,6 +71,7 @@ function Hero() {
   const opacity = useTransform(scrollYProgress, [0, 0.75], [1, 0]);
   // Let the headline paint and animate first; start the WebGL scene once the main thread is free.
   const [show3d, setShow3d] = useState(false);
+  const dark = useIsDark();
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const go = () => setShow3d(true);
@@ -102,7 +104,7 @@ function Hero() {
           {/* oversized canvas with soft radial edges: no visible box around the 3D scene */}
           <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={show3d ? { opacity: 1, scale: 1 } : undefined} transition={{ duration: 1.4, ease }}
             className="absolute -inset-[18%] [mask-image:radial-gradient(closest-side,#000_62%,transparent_100%)]">
-            {show3d && <Hero3D accent="#8ab4ff" reduced={reduce} />}
+            {show3d && <Hero3D accent="#8ab4ff" reduced={reduce} dark={dark} />}
           </motion.div>
         </div>
       </motion.div>
