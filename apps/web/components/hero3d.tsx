@@ -1,6 +1,6 @@
 "use client";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Float, Lightformer, MeshTransmissionMaterial } from "@react-three/drei";
+import { Environment, Float, Lightformer } from "@react-three/drei";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 
@@ -36,10 +36,10 @@ function Shield({ accent, animate }: { accent: string; animate: boolean }) {
   return (
     <group ref={ref}>
       <mesh geometry={geo}>
-        <MeshTransmissionMaterial thickness={0.6} roughness={0.08} transmission={1} ior={1.35} chromaticAberration={0.04} anisotropy={0.2} color={accent} backside samples={6} resolution={512} />
+        <meshPhysicalMaterial color="#d8dbe2" metalness={1} roughness={0.14} clearcoat={1} clearcoatRoughness={0.08} envMapIntensity={1.4} />
       </mesh>
       <mesh geometry={tick} position={[0, 0, 0.3]}>
-        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.25} roughness={0.2} />
+        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={1.6} roughness={0.3} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -73,24 +73,43 @@ function Rain({ count = 700, animate }: { count?: number; animate: boolean }) {
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, count]}>
       <boxGeometry args={[0.008, 0.22, 0.008]} />
-      <meshBasicMaterial color="#8fb8ff" transparent opacity={0.45} />
+      <meshBasicMaterial color="#c9d2e3" transparent opacity={0.35} />
     </instancedMesh>
+  );
+}
+
+function Rings({ animate }: { animate: boolean }) {
+  const a = useRef<THREE.Mesh>(null);
+  const b = useRef<THREE.Mesh>(null);
+  useFrame((st, dt) => {
+    if (!animate) return;
+    if (a.current) { a.current.rotation.z += dt * 0.25; a.current.rotation.x = 1.15 + Math.sin(st.clock.elapsedTime * 0.4) * 0.08; }
+    if (b.current) { b.current.rotation.z -= dt * 0.18; }
+  });
+  const mat = <meshPhysicalMaterial color="#c7cad3" metalness={1} roughness={0.2} clearcoat={1} envMapIntensity={1.2} />;
+  return (
+    <group>
+      <mesh ref={a} rotation={[1.15, 0.2, 0]}><torusGeometry args={[1.95, 0.012, 16, 200]} />{mat}</mesh>
+      <mesh ref={b} rotation={[1.35, -0.35, 0.4]}><torusGeometry args={[2.35, 0.006, 16, 200]} />{mat}</mesh>
+    </group>
   );
 }
 
 export default function Hero3D({ accent, reduced }: { accent: string; reduced: boolean }) {
   return (
     <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0, 5.2], fov: 40 }} frameloop={reduced ? "demand" : "always"} gl={{ antialias: true, alpha: true }}>
-      <ambientLight intensity={0.6} />
+      <ambientLight intensity={0.35} />
       <directionalLight position={[3, 4, 5]} intensity={1.4} />
       <Rain animate={!reduced} />
       <Float enabled={!reduced} speed={1.2} rotationIntensity={0.25} floatIntensity={0.6}>
         <Shield accent={accent} animate={!reduced} />
+        <Rings animate={!reduced} />
       </Float>
       <Environment resolution={256}>
         <Lightformer intensity={2.2} position={[0, 4, -2]} scale={[10, 2, 1]} />
         <Lightformer intensity={1.4} position={[-5, 0, 1]} rotation-y={Math.PI / 2} scale={[8, 3, 1]} />
-        <Lightformer intensity={1.4} color={accent} position={[5, -1, 1]} rotation-y={-Math.PI / 2} scale={[8, 3, 1]} />
+        <Lightformer intensity={1.6} color="#b9c9ff" position={[5, -1, 1]} rotation-y={-Math.PI / 2} scale={[8, 3, 1]} />
+        <Lightformer intensity={3} position={[0, -4, 3]} scale={[6, 0.6, 1]} />
       </Environment>
     </Canvas>
   );

@@ -111,7 +111,7 @@ export default function Assistant() {
         <AnimatePresence initial={false}>
           {msgs.map((m) => (
             <motion.div key={m.id} layout initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-              <div className={cn("max-w-[85%] rounded-[20px] px-4 py-2.5 text-[15px] leading-relaxed", m.role === "user" ? "rounded-br-md bg-accent text-white" : m.error ? "rounded-bl-md bg-danger/10 text-danger" : "rounded-bl-md bg-surface shadow-card")}>
+              <div className={cn("max-w-[85%] rounded-[20px] px-4 py-2.5 text-[15px] leading-relaxed", m.role === "user" ? "rounded-br-md bg-accent text-accent-fg" : m.error ? "rounded-bl-md bg-danger/10 text-danger" : "rounded-bl-md bg-surface shadow-card")}>
                 {m.text}
                 {m.role === "bot" && !m.error && (
                   <button onClick={() => speak(m.text, speechLang[(m.lang as Locale) in speechLang ? (m.lang as Locale) : locale])} aria-label={t("readAloud")} className="ml-2 inline-grid size-6 place-items-center rounded-full align-middle text-fg-2 hover:bg-surface-2">
@@ -152,7 +152,7 @@ export default function Assistant() {
             <Mic className="relative size-5" />
           </motion.button>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("placeholder")} className="h-11 min-w-0 flex-1 rounded-full bg-surface-2 px-4 text-[15px] outline-none placeholder:text-fg-2 focus-visible:ring-2 focus-visible:ring-accent" />
-          <button type="submit" disabled={!text.trim() || busy} aria-label={t("send")} className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-white disabled:opacity-40">
+          <button type="submit" disabled={!text.trim() || busy} aria-label={t("send")} className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-40">
             {busy ? <Loader2 className="size-5 animate-spin" /> : <ArrowUp className="size-5" />}
           </button>
         </form>

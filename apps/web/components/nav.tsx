@@ -96,7 +96,7 @@ export function SiteNav() {
   const t = useTranslations("nav");
   return (
     <GlassBar>
-      <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-5">
+      <nav className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-5">
         <Link href="/" className="text-[17px]" aria-label="Dukaan Kavach home">
           <Wordmark />
         </Link>
@@ -122,7 +122,7 @@ export function Footer() {
   const t = useTranslations("footer");
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-[12px] text-fg-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-[12px] text-fg-2 sm:flex-row sm:items-center sm:justify-between">
         <span>{t("built")}</span>
         <span>
           {t("data")}{" "}

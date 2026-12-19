@@ -31,7 +31,7 @@ export default function LoanPage() {
         <Card><EmptyState title={t("none")} body={t("noneBody")} /></Card>
       ) : (
         <>
-          <Card className="overflow-hidden bg-gradient-to-br from-accent to-[#0040a0] p-6 text-white">
+          <Card className="overflow-hidden bg-gradient-to-br from-[#30333c] via-[#15161b] to-[#050506] p-6 text-white ring-1 ring-white/10">
             <div className="text-[13px] opacity-80">{loan.lender}</div>
             <div className="mt-4 text-[13px] opacity-80">{t("outstanding")}</div>
             <div className="text-[36px] font-semibold leading-tight tracking-tight"><CountUp value={loan.outstanding_paise} format={(n) => rupees(n)} /></div>
@@ -72,7 +72,7 @@ function EmiCalendar({ ledger }: { ledger: EmiEntry[] }) {
                   "num grid aspect-square place-items-center rounded-xl text-[13px] font-medium",
                   d.status === "paid" && "bg-surface-2 text-fg",
                   d.status === "bounced" && "bg-danger/12 text-danger",
-                  d.status === "covered_by_kavach" && "bg-accent text-white shadow-[0_4px_12px_-4px_var(--accent)]",
+                  d.status === "covered_by_kavach" && "bg-accent text-accent-fg shadow-[0_4px_12px_-4px_var(--accent)]",
                 )}
               >
                 {Number(d.date.slice(8))}
