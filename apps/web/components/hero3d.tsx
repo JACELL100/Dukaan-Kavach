@@ -83,21 +83,23 @@ function Rings({ animate }: { animate: boolean }) {
   const b = useRef<THREE.Mesh>(null);
   useFrame((st, dt) => {
     if (!animate) return;
-    if (a.current) { a.current.rotation.z += dt * 0.25; a.current.rotation.x = 1.15 + Math.sin(st.clock.elapsedTime * 0.4) * 0.08; }
-    if (b.current) { b.current.rotation.z -= dt * 0.18; }
+    const t = st.clock.elapsedTime;
+    // slow, breathing orbits that sway on two axes so the rings feel like flowing silk, not hoops
+    if (a.current) { a.current.rotation.z += dt * 0.22; a.current.rotation.x = 1.1 + Math.sin(t * 0.45) * 0.22; a.current.rotation.y = Math.cos(t * 0.3) * 0.25; }
+    if (b.current) { b.current.rotation.z -= dt * 0.15; b.current.rotation.x = 1.3 + Math.cos(t * 0.38) * 0.2; b.current.rotation.y = -0.35 + Math.sin(t * 0.27) * 0.3; }
   });
   const mat = <meshPhysicalMaterial color="#c7cad3" metalness={1} roughness={0.2} clearcoat={1} envMapIntensity={1.2} />;
   return (
     <group>
-      <mesh ref={a} rotation={[1.15, 0.2, 0]}><torusGeometry args={[1.95, 0.012, 16, 200]} />{mat}</mesh>
-      <mesh ref={b} rotation={[1.35, -0.35, 0.4]}><torusGeometry args={[2.35, 0.006, 16, 200]} />{mat}</mesh>
+      <mesh ref={a} rotation={[1.15, 0.2, 0]}><torusGeometry args={[1.7, 0.012, 16, 220]} />{mat}</mesh>
+      <mesh ref={b} rotation={[1.35, -0.35, 0.4]}><torusGeometry args={[2.0, 0.006, 16, 220]} />{mat}</mesh>
     </group>
   );
 }
 
 export default function Hero3D({ accent, reduced }: { accent: string; reduced: boolean }) {
   return (
-    <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0, 5.2], fov: 40 }} frameloop={reduced ? "demand" : "always"} gl={{ antialias: true, alpha: true }}>
+    <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0, 7.2], fov: 40 }} frameloop={reduced ? "demand" : "always"} gl={{ antialias: true, alpha: true }}>
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 4, 5]} intensity={1.4} />
       <Rain animate={!reduced} />
