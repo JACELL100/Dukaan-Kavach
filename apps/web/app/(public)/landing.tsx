@@ -48,9 +48,9 @@ function Words({ text, delay = 0, className }: { text: string; delay?: number; c
         <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom">
           <motion.span
             className="inline-block"
-            initial={reduce ? false : { y: "110%", opacity: 0, filter: "blur(12px)", rotateX: -60 }}
-            animate={{ y: "0%", opacity: 1, filter: "blur(0px)", rotateX: 0 }}
-            transition={{ duration: 1.1, ease, delay: delay + i * 0.07 }}
+            initial={reduce ? false : { y: "105%" }}
+            animate={{ y: "0%" }}
+            transition={{ duration: 0.75, ease, delay: delay + i * 0.045 }}
           >
             {w}&nbsp;
           </motion.span>
@@ -68,34 +68,43 @@ function Hero() {
   const y = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 160]);
   const scale = useTransform(scrollYProgress, [0, 1], [1, reduce ? 1 : 0.9]);
   const opacity = useTransform(scrollYProgress, [0, 0.75], [1, 0]);
-  const blur = useTransform(scrollYProgress, [0, 0.75], ["blur(0px)", "blur(10px)"]);
+  // Let the headline paint and animate first; start the WebGL scene once the main thread is free.
+  const [show3d, setShow3d] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const go = () => setShow3d(true);
+    if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 900 }); else setTimeout(go, 400);
+  }, []);
 
   return (
     <section ref={ref} className="relative min-h-[92vh] overflow-hidden">
-      <motion.div style={{ y, scale, opacity, filter: reduce ? undefined : blur }} className="mx-auto grid max-w-7xl items-center gap-4 px-5 pt-16 pb-10 md:grid-cols-[1.15fr_1fr] md:pt-28">
+      <motion.div style={{ y, scale, opacity }} className="mx-auto grid max-w-7xl items-center gap-4 px-5 pt-16 pb-10 md:grid-cols-[1.15fr_1fr] md:pt-28">
         <div>
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease }}
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}
             className="spot mb-7 inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] text-fg-2">
             <span className="relative flex size-1.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-70" /><span className="relative size-1.5 rounded-full bg-success" /></span>
             {t("eyebrow")}
           </motion.div>
           <h1 className="text-metal text-[46px] font-semibold leading-[0.98] tracking-[-0.045em] [perspective:800px] sm:text-[72px] lg:text-[92px]">
-            <Words text={t("hero")} delay={0.1} />
+            <Words text={t("hero")} delay={0} />
           </h1>
-          <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.55 }}
+          <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease, delay: 0.25 }}
             className="mt-7 max-w-xl text-[19px] leading-relaxed text-fg-2 sm:text-[21px]">
             {t("sub")}
           </motion.p>
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.7 }} className="mt-9 flex flex-wrap gap-3">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease, delay: 0.35 }} className="mt-9 flex flex-wrap gap-3">
             <ButtonLink href="#live" size="lg">{t("seeLive")} <ArrowRight className="size-4" /></ButtonLink>
             <ButtonLink href="/soundbox" size="lg" variant="secondary"><Volume2 className="size-4" /> {t("hearSoundbox")}</ButtonLink>
           </motion.div>
         </div>
-        <motion.div initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.6, ease, delay: 0.2 }}
-          className="relative h-[360px] sm:h-[480px] md:h-[600px]" aria-hidden>
+        <div className="relative h-[360px] sm:h-[480px] md:h-[600px]" aria-hidden>
           <div className="absolute inset-[12%] rounded-full bg-[radial-gradient(circle,rgb(180_195_230/0.18),transparent_65%)] blur-2xl" />
-          <Hero3D accent="#8ab4ff" reduced={reduce} />
-        </motion.div>
+          {/* oversized canvas with soft radial edges: no visible box around the 3D scene */}
+          <motion.div initial={{ opacity: 0, scale: 0.92 }} animate={show3d ? { opacity: 1, scale: 1 } : undefined} transition={{ duration: 1.4, ease }}
+            className="absolute -inset-[18%] [mask-image:radial-gradient(closest-side,#000_62%,transparent_100%)]">
+            {show3d && <Hero3D accent="#8ab4ff" reduced={reduce} />}
+          </motion.div>
+        </div>
       </motion.div>
       <motion.div style={{ opacity }} className="pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[11px] uppercase tracking-[0.3em] text-fg-2 md:flex">
         Scroll

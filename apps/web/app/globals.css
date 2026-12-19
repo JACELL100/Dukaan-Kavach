@@ -253,3 +253,16 @@ body {
 
 @keyframes marquee { to { transform: translateX(-50%); } }
 .marquee { animation: marquee 40s linear infinite; }
+
+/* Merchant desktop dashboard: lay the mobile card stacks out as a wide grid */
+.m-desk > * { max-width: 1180px; margin-inline: auto; padding: 32px !important; }
+.m-desk > .space-y-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.m-desk > .space-y-4 > * { margin: 0 !important; }
+.m-desk > .space-y-4 > :first-child, .m-desk > .space-y-4 > :last-child:nth-child(even) { grid-column: 1 / -1; }
+.m-desk > .space-y-4 > :only-child { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .phone-lg {
+    background: linear-gradient(145deg, #e9e9ee 0%, #8d8d95 22%, #2a2a2e 50%, #9a9aa2 78%, #f0f0f4 100%);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6) inset, 0 60px 120px -30px rgb(0 0 0 / 0.85), 0 30px 60px -20px rgb(120 140 200 / 0.18);
+  }
+}
