@@ -37,7 +37,7 @@ export default function WardMap({ data, height = 520, focusWard, onWardClick }: 
     const lons = all.map((p) => p[0]), lats = all.map((p) => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
     const k = Math.cos(((y0 + y1) / 2) * (Math.PI / 180)); // keep shapes true to scale
-    const pad = 0.12;
+    const pad = 0.04;
     const spanX = (x1 - x0) * k, spanY = y1 - y0;
     const H = Math.round((W * spanY) / spanX);
     const s = (W * (1 - 2 * pad)) / spanX;
@@ -49,7 +49,7 @@ export default function WardMap({ data, height = 520, focusWard, onWardClick }: 
       const d = rings(f.geometry as never).map((r) => "M" + r.map((pt) => proj(pt).map((v) => v.toFixed(1)).join(",")).join("L") + "Z").join("");
       return { p, d, c: proj(p.centroid) };
     });
-    return { wards, H: h2, proj };
+    return { wards, H: h2, proj, u: Math.max(h2, W) / 100 };
   }, [data]);
 
   if (!geo) return <div className="grid w-full place-items-center rounded-[24px] bg-surface-2 text-[13px] text-fg-2" style={{ height }}>No ward boundaries</div>;
@@ -71,7 +71,7 @@ export default function WardMap({ data, height = 520, focusWard, onWardClick }: 
 
       <svg viewBox={`0 0 ${W} ${geo.H}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 size-full">
         <defs>
-          <filter id="wm-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" /></filter>
+          <filter id="wm-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={0.8 * geo.u} /></filter>
         </defs>
         <motion.g animate={{ x: tx, y: ty, scale: zoom }} transition={{ type: "spring", stiffness: 80, damping: 20 }} style={{ originX: 0, originY: 0 }}>
           {geo.wards.map((w, i) => {
@@ -81,10 +81,10 @@ export default function WardMap({ data, height = 520, focusWard, onWardClick }: 
             return (
               <g key={w.p.code} className="cursor-pointer" onPointerEnter={() => setHover(w.p.code)} onPointerLeave={() => setHover(null)} onClick={() => onWardClick?.(w.p.code)}>
                 <path d={w.d} fill={col} opacity={on ? 0.5 : 0.22} filter="url(#wm-glow)" />
-                <motion.path d={w.d} fill={col} fillOpacity={on ? 0.42 : 0.2} stroke={col} strokeWidth={on ? 2.4 : 1.4} strokeLinejoin="round"
+                <motion.path d={w.d} fill={col} fillOpacity={on ? 0.42 : 0.2} stroke={col} strokeWidth={(on ? 0.32 : 0.18) * geo.u} strokeLinejoin="round"
                   initial={reduce ? false : { pathLength: 0, fillOpacity: 0 }} animate={{ pathLength: 1, fillOpacity: on ? 0.42 : 0.2 }}
                   transition={{ pathLength: { duration: 1.6, ease: [0.16, 1, 0.3, 1], delay: i * 0.12 }, fillOpacity: { duration: 0.4 } }} />
-                <text x={w.c[0]} y={w.c[1]} textAnchor="middle" dominantBaseline="middle" className="pointer-events-none select-none fill-fg text-[15px] font-semibold" style={{ paintOrder: "stroke", stroke: "var(--bg)", strokeWidth: 4, strokeOpacity: 0.6 }}>
+                <text x={w.c[0]} y={w.c[1]} textAnchor="middle" dominantBaseline="middle" className="pointer-events-none select-none fill-fg font-semibold" style={{ fontSize: 2.1 * geo.u, paintOrder: "stroke", stroke: "var(--bg)", strokeWidth: 0.5 * geo.u, strokeOpacity: 0.7 }}>
                   {String(w.p.name)}
                 </text>
               </g>
@@ -92,12 +92,13 @@ export default function WardMap({ data, height = 520, focusWard, onWardClick }: 
           })}
           {events.map((e, i) => {
             const [cx, cy] = byCode[e.ward_code].c;
-            const x = cx + ((i % 3) - 1) * 18, y = cy + 26 + (Math.floor(i / 3) % 3) * 14;
+            const u = geo.u;
+            const x = cx + ((i % 3) - 1) * 1.6 * u, y = cy + 2.6 * u + (Math.floor(i / 3) % 3) * 1.3 * u;
             const col = e.peril === "heat" ? "var(--warning)" : e.peril === "rain" || e.peril === "flood" ? "var(--accent)" : "var(--danger)";
             return (
               <g key={e.id ?? i} className="pointer-events-none">
-                {!reduce && <circle cx={x} cy={y} r="6" fill="none" stroke={col} strokeWidth="2"><animate attributeName="r" values="6;22" dur="1.8s" repeatCount="indefinite" /><animate attributeName="opacity" values="0.9;0" dur="1.8s" repeatCount="indefinite" /></circle>}
-                <circle cx={x} cy={y} r="6" fill={col} stroke="var(--bg)" strokeWidth="2" />
+                {!reduce && <circle cx={x} cy={y} r={0.6 * u} fill="none" stroke={col} strokeWidth={0.2 * u}><animate attributeName="r" values={`${0.6 * u};${2.2 * u}`} dur="1.8s" repeatCount="indefinite" /><animate attributeName="opacity" values="0.9;0" dur="1.8s" repeatCount="indefinite" /></circle>}
+                <circle cx={x} cy={y} r={0.6 * u} fill={col} stroke="var(--bg)" strokeWidth={0.2 * u} />
               </g>
             );
           })}
