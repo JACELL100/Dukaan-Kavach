@@ -8,7 +8,7 @@ import type { ApiError } from "@/lib/api";
 
 export function Card({ className, children, as: As = "div", ...rest }: { className?: string; children: ReactNode; as?: "div" | "section" | "article" } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <As className={cn("rounded-[24px] bg-surface shadow-card", className)} {...rest}>
+    <As className={cn("spot rounded-[24px] bg-surface shadow-card", className)} {...rest}>
       {children}
     </As>
   );
@@ -21,8 +21,8 @@ const btnCls = (variant: BtnProps["variant"] = "primary", size: BtnProps["size"]
     size === "sm" && "h-8 px-3.5 text-[13px]",
     size === "md" && "h-10 px-5 text-[15px]",
     size === "lg" && "h-12 px-7 text-[17px]",
-    variant === "primary" && "bg-accent text-white hover:brightness-110",
-    variant === "secondary" && "bg-accent-soft text-accent hover:bg-accent/15",
+    variant === "primary" && "btn-metal hover:brightness-105",
+    variant === "secondary" && "bg-surface-2 text-fg ring-1 ring-inset ring-line backdrop-blur-xl hover:bg-fg/10",
     variant === "ghost" && "text-fg hover:bg-surface-2",
     variant === "danger" && "bg-danger/10 text-danger hover:bg-danger/15",
   );
@@ -107,7 +107,7 @@ export function PageHeader({ title, subtitle, right, eyebrow }: { title: ReactNo
     <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <div className="mb-2 text-[13px] font-medium text-accent">{eyebrow}</div>}
-        <h1 className="text-[32px] font-semibold leading-[1.1] tracking-tight sm:text-[40px]">{title}</h1>
+        <h1 className="text-metal text-[34px] font-semibold leading-[1.06] tracking-[-0.03em] sm:text-[48px]">{title}</h1>
         {subtitle && <p className="mt-2 text-[17px] text-fg-2">{subtitle}</p>}
       </div>
       {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}

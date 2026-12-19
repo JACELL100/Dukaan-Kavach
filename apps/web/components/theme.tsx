@@ -3,7 +3,7 @@ import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-export const themeScript = `(function(){try{var t=localStorage.getItem('dk-theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
+export const themeScript = `(function(){try{var t=localStorage.getItem('dk-theme');var d=t?t==='dark':true;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
 
 export function ThemeToggle() {
   const t = useTranslations("common");
