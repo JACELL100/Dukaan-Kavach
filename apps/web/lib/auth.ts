@@ -45,3 +45,28 @@ export async function signOut() {
   await getSupabase()?.auth.signOut();
   window.dispatchEvent(new Event("dk-auth"));
 }
+
+/** Email + password sign-in (Supabase Auth). Returns an error message or null. */
+export async function signInWithPassword(email: string, password: string): Promise<string | null> {
+  const sb = getSupabase();
+  if (!sb) return "Sign-in is not configured.";
+  setDevUser(null);
+  const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (!error) window.dispatchEvent(new Event("dk-auth"));
+  return error ? error.message : null;
+}
+
+/** Email + password sign-up. Returns { error } or { needsConfirm } when the project requires email confirmation. */
+export async function signUpWithPassword(email: string, password: string, name: string): Promise<{ error?: string; needsConfirm?: boolean }> {
+  const sb = getSupabase();
+  if (!sb) return { error: "Sign-up is not configured." };
+  setDevUser(null);
+  const { data, error } = await sb.auth.signUp({
+    email: email.trim(), password,
+    options: { data: { full_name: name.trim() || undefined }, emailRedirectTo: `${window.location.origin}/auth/callback?next=/m` },
+  });
+  if (error) return { error: error.message };
+  if (!data.session) return { needsConfirm: true };
+  window.dispatchEvent(new Event("dk-auth"));
+  return {};
+}

@@ -7,7 +7,7 @@ import { LogIn, LogOut } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { LOCALE_COOKIE, localeNames, locales, type Locale } from "@/i18n/config";
 import { env, supabaseConfigured } from "@/lib/env";
-import { getDevUser, setDevUser, signInWithGoogle, signOut, type Role } from "@/lib/auth";
+import { getDevUser, setDevUser, signOut, type Role } from "@/lib/auth";
 import { useSession } from "./session";
 import { ThemeToggle } from "./theme";
 import { Wordmark } from "./logo";
@@ -78,9 +78,9 @@ export function AuthButton() {
       </button>
     );
   return (
-    <button onClick={() => signInWithGoogle()} className="flex h-8 items-center gap-1.5 rounded-full bg-fg px-3.5 text-[13px] font-medium text-bg hover:opacity-90">
+    <Link href="/login" className="btn-metal flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium">
       <LogIn className="size-3.5" /> {t("signIn")}
-    </button>
+    </Link>
   );
 }
 

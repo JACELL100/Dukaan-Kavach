@@ -2,7 +2,8 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { env, supabaseConfigured } from "@/lib/env";
-import { setDevUser, signInWithGoogle, type Role } from "@/lib/auth";
+import { setDevUser, type Role } from "@/lib/auth";
+import { AuthForm } from "./auth-form";
 import { usePathname } from "next/navigation";
 import { useSession } from "./session";
 import { Button, ErrorState, Skeleton } from "./ui";
@@ -17,11 +18,7 @@ export function SignInPanel({ role }: { role: Role }) {
       <ShieldGlyph className="size-12" />
       <h2 className="text-[28px] font-semibold tracking-tight">{t(role === "ops" ? "opsTitle" : "merchantTitle")}</h2>
       <p className="text-[15px] text-fg-2">{t("body")}</p>
-      {supabaseConfigured && (
-        <Button size="lg" className="w-full" onClick={() => signInWithGoogle(path)}>
-          <GoogleG /> {t("google")}
-        </Button>
-      )}
+      {supabaseConfigured && <AuthForm next={path} />}
       {env.devAuth && (
         <Button size="lg" variant="secondary" className="w-full" onClick={() => setDevUser(role)}>
           {t("dev", { role })}
