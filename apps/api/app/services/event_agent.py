@@ -55,12 +55,28 @@ def classify(title: str, summary: str = "", published_at: str | None = None) -> 
     for attempt in range(2):  # invalid JSON is retried once, then dropped
         r = llm.chat(msgs, json_mode=True, smart=False, max_tokens=400, use_cache=attempt == 0)
         if r is None:
-            return keyword_classify(title + " " + summary)
+            return model_classify(title) or keyword_classify(title + " " + summary)
         try:
             return Classification.model_validate(llm.extract_json(r["text"]))
         except (ValueError, ValidationError) as e:
             log.info("invalid LLM JSON (attempt %d): %s", attempt + 1, str(e)[:120])
-    return None
+    return model_classify(title)
+
+
+def model_classify(title: str) -> Classification | None:
+    """Fallback when the LLM is unavailable: our TF-IDF headline classifier from Hugging Face.
+    Capped confidence -> anything it flags goes to the human review queue, never straight to a payout."""
+    from . import hf_models
+    try:
+        r = hf_models.classify_headline(title)
+    except Exception:  # noqa: BLE001
+        r = None
+    if not r:
+        return None
+    if r["label"] == "none":
+        return Classification(is_disruption=False, confidence=min(0.7, r["confidence"]), evidence=r["model"])
+    return Classification(is_disruption=True, peril=r["label"], confidence=min(0.7, r["confidence"]), severity="medium",
+                          evidence=f"{title[:120]} [{r['model']}]", locations=[])
 
 
 KEYWORDS = {"flood": "flood", "waterlog": "rain", "heavy rain": "rain", "बारिश": "rain", "पाऊस": "rain",

@@ -154,7 +154,10 @@ export type Loan = {
 };
 export type Loans = { simulated: boolean; items: Loan[] };
 
+export type Nowcast = { as_of: string; repo: string; rain_trigger_prob?: number; heat_prob?: number; rain_trigger_model?: string; heat_model?: string };
+
 export type Weather = {
+  nowcast?: Nowcast | null;
   ward_code: string;
   ward_name: string;
   source: string;
@@ -204,6 +207,8 @@ export type WardProps = {
   flood_risk: number;
   heat_risk: number;
   trigger_freq_per_year: number;
+  tomorrow_rain_trigger_prob?: number | null;
+  tomorrow_heat_prob?: number | null;
   today_precip_mm: number | null;
   forecast_max_precip_mm: number | null;
   merchants: number;

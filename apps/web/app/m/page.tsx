@@ -131,6 +131,17 @@ function WeatherStrip({ state }: { state: ApiState<Weather> }) {
         <h2 className="text-[17px] font-semibold tracking-tight">{t("weather")}</h2>
         {data && <span className="text-[11px] text-fg-2">Open-Meteo</span>}
       </div>
+      {data?.nowcast?.rain_trigger_prob != null && (
+        <a href={`https://huggingface.co/${data.nowcast.repo}`} target="_blank" rel="noreferrer"
+          className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3 ring-1 ring-inset ring-line">
+          <div>
+            <div className="text-[12px] text-fg-2">Tomorrow · AI nowcast</div>
+            <div className="text-[15px] font-medium">Payout-day chance <span className="num">{(data.nowcast.rain_trigger_prob * 100).toFixed(1)}%</span>
+              {data.nowcast.heat_prob != null && <span className="text-fg-2"> · heat <span className="num">{(data.nowcast.heat_prob * 100).toFixed(0)}%</span></span>}</div>
+          </div>
+          <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent">ML model</span>
+        </a>
+      )}
       <div className="mt-3 min-h-[96px]">
         {loading ? <Skeleton className="h-[96px]" /> : error ? <ErrorState error={error} onRetry={reload} className="py-4" /> : data?.daily.length ? (
           <ul className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto">

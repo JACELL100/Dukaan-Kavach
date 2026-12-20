@@ -10,13 +10,38 @@ import { useTableChanges } from "@/lib/realtime";
 import { speak, speechSupported, unlockSpeech } from "@/lib/speech";
 import type { Payout, Payouts } from "@/lib/types";
 import { RoleGate } from "@/components/gate";
-import { SoundboxDevice } from "@/components/soundbox";
+import dynamic from "next/dynamic";
+import type { Merchant } from "@/lib/types";
+import { Move3d } from "lucide-react";
+
+const Soundbox3D = dynamic(() => import("@/components/soundbox3d"), { ssr: false, loading: () => <Skeleton className="size-full rounded-[32px]" /> });
 import { Badge, Button, Card, EmptyState, ErrorState, SimulatedBadge, Skeleton } from "@/components/ui";
 
 export default function SoundboxClient() {
   return (
-    <div className="mx-auto max-w-5xl px-5 py-12 sm:py-16">
-      <RoleGate role="merchant" allowOps>{(me) => <SoundboxInner merchantId={me.merchant?.id || env.demoMerchantId} name={me.merchant?.display_name} />}</RoleGate>
+    <div className="mx-auto max-w-7xl px-5 py-12 sm:py-16">
+      <RoleGate role="merchant" allowOps>{(me) => me.merchant ? <SoundboxInner merchantId={me.merchant.id} name={me.merchant.display_name} /> : <PickShop fallbackId={env.demoMerchantId} />}</RoleGate>
+    </div>
+  );
+}
+
+/** Ops / users without a shop: listen to any demo shop (defaults to the main demo merchant's shop). */
+function PickShop({ fallbackId }: { fallbackId: string }) {
+  const { data } = useApi<{ items: Merchant[] }>("/v1/public/demo-merchants");
+  const items = data?.items ?? [];
+  const [id, setId] = useState<string | null>(null);
+  const def = items.find((m) => m.display_name.includes("M-1253")) ?? items[0];
+  const sel = id ?? def?.id ?? fallbackId;
+  const m = items.find((x) => x.id === sel);
+  return (
+    <div>
+      <div className="mb-8 flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
+        Listening to shop
+        <select value={sel || ""} onChange={(e) => setId(e.target.value)} className="h-9 rounded-full bg-surface-2 px-3 text-[13px] text-fg ring-1 ring-inset ring-line outline-none">
+          {items.map((x) => <option key={x.id} value={x.id}>{x.display_name}</option>)}
+        </select>
+      </div>
+      {sel ? <SoundboxInner key={sel} merchantId={sel} name={m?.display_name} /> : <Skeleton className="h-[520px] rounded-[32px]" />}
     </div>
   );
 }
@@ -76,7 +101,7 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
   if (!merchantId) return <EmptyState title={t("noMerchant")} body={t("noMerchantBody")} />;
 
   return (
-    <div className="grid items-center gap-12 md:grid-cols-2">
+    <div className="grid items-center gap-12 md:grid-cols-[1fr_1.15fr]">
       <div className="order-2 md:order-1">
         <Badge tone="accent">
           <Radio className="size-3" /> {mode === "realtime" ? t("realtime") : t("polling")}
@@ -124,7 +149,13 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
         </Card>
       </div>
       <div className="order-1 md:order-2">
-        <SoundboxDevice display={current ? rupees(current.amount_paise).replace("₹", "₹ ") : "₹ 0"} speaking={speaking} online={!error} />
+        <div className="spot relative h-[460px] overflow-hidden rounded-[32px] bg-surface shadow-card sm:h-[560px]">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_45%,rgb(138_180_255/0.16),transparent_70%)]" />
+          <Soundbox3D display={current ? rupees(current.amount_paise).replace("₹", "₹ ") : "₹ 0"} speaking={speaking} online={!error} />
+          <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-glass px-3 py-1 text-[11px] text-fg-2 ring-1 ring-inset ring-line backdrop-blur-xl">
+            <Move3d className="size-3.5" /> Drag to rotate · right-drag to move · scroll to zoom
+          </div>
+        </div>
       </div>
     </div>
   );

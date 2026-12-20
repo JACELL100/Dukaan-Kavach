@@ -74,6 +74,11 @@ def chat(messages: list[dict], *, json_mode: bool = False, smart: bool = True, t
                                       "max_tokens": max_tokens}
                 if json_mode and provider in ("groq", "openrouter", "xai"):
                     kw["response_format"] = {"type": "json_object"}
+                if provider == "groq" and ("gpt-oss" in model or "qwen" in model):
+                    # reasoning models: thinking tokens count against max_tokens and left `content` empty
+                    kw["max_tokens"] = max(max_tokens, 1200) + 800
+                    kw["extra_body"] = {"reasoning_effort": "low", "reasoning_format": "hidden"} if "gpt-oss" in model \
+                        else {"reasoning_format": "hidden"}
                 r = _client(provider).chat.completions.create(**kw)
                 text = (r.choices[0].message.content or "").strip()
                 if not text:

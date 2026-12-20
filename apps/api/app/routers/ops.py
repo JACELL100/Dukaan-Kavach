@@ -63,6 +63,11 @@ def ops_map(user: User = Depends(ops_user)):
         live_r = min(1.0, max(tp, fc_max or 0) / 115.6)
         risk = round(min(1.0, 0.4 * base + 0.6 * live_r), 3)
         active = sum(1 for e in evs if e["ward_code"] == w["code"])
+        try:
+            from ..services import hf_models
+            nc = hf_models.nowcast(w["code"])
+        except Exception:  # noqa: BLE001
+            nc = None
         feats.append({"type": "Feature", "geometry": w["geojson"],
                       "properties": {"code": w["code"], "name": w["name"], "risk": risk,
                                      "risk_level": "high" if risk >= 0.66 else "medium" if risk >= 0.33 else "low",
@@ -70,7 +75,9 @@ def ops_map(user: User = Depends(ops_user)):
                                      "trigger_freq_per_year": w["trigger_freq_per_year"], "today_precip_mm": tp,
                                      "forecast_max_precip_mm": fc_max, "merchants": counts.get(w["code"], 0),
                                      "active_policies": pols.get(w["code"], 0), "active_events": active,
-                                     "centroid": [w["centroid_lon"], w["centroid_lat"]]}})
+                                     "centroid": [w["centroid_lon"], w["centroid_lat"]],
+                                     "tomorrow_rain_trigger_prob": (nc or {}).get("rain_trigger_prob"),
+                                     "tomorrow_heat_prob": (nc or {}).get("heat_prob")}})
     return {"type": "FeatureCollection", "features": feats, "events": [event_view(e) for e in evs]}
 
 

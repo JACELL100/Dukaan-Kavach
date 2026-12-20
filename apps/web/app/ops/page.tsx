@@ -79,6 +79,12 @@ export default function OpsOverview() {
                 <div><div className="text-fg-2">{t("w.policies")}</div><div className="font-medium">{num(w.active_policies)}</div></div>
                 <div><div className="text-fg-2">{t("w.freq")}</div><div className="font-medium">{num(w.trigger_freq_per_year, 1)}/yr</div></div>
               </div>
+              {w.tomorrow_rain_trigger_prob != null && (
+                <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[12px] text-fg-2">
+                  <span>Tomorrow (ML nowcast)</span>
+                  <span className="num font-medium text-fg">rain {(Number(w.tomorrow_rain_trigger_prob) * 100).toFixed(1)}% · heat {(Number(w.tomorrow_heat_prob ?? 0) * 100).toFixed(0)}%</span>
+                </div>
+              )}
             </Card>
           ))}
         </div>

@@ -302,4 +302,16 @@ def weather(ward_code: str, user: User = Depends(current_user)):
         raise ApiError(503, "upstream_unavailable", str(e)) from e
     if not w:
         raise not_found("ward")
+    from ..services import hf_models
+    try:
+        w = {**w, "nowcast": hf_models.nowcast(ward_code)}
+    except Exception:  # noqa: BLE001 - the ML layer must never break the weather card
+        pass
     return w
+
+
+@router.get("/v1/public/models")
+def public_models():
+    """The three ML models (published on Hugging Face) and their held-out metrics."""
+    from ..services import hf_models
+    return {"repo": hf_models.REPO, "url": f"https://huggingface.co/{hf_models.REPO}", "metrics": hf_models.metrics()}
