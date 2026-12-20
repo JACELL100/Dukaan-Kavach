@@ -127,7 +127,7 @@ class Shot:
     async def click(self, loc, pause=0.35):
         await loc.scroll_into_view_if_needed()
         b = await loc.bounding_box()
-        await self.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=28)
+        await self.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=14)
         await self.page.wait_for_timeout(int(pause * 1000))
         await loc.click()
 
@@ -390,21 +390,24 @@ async def main():
             vp = await page.video.path()
             await ctx.close(); await b.close()
     length = max(end - mark, D + 0.8)
+    # Cloud browsers render heavy pages slowly: compress over-long screen takes to fit the narration (voice stays 1x).
+    speed = 1.0 if S["kind"] == "motion" else max(1.0, min(3.5, length / (D + 3.0)))
+    out_len = length / speed
     inputs = ["-ss", f"{mark:.2f}", "-i", vp, "-i", str(narr)]
     fc = [f"[1:a]adelay=350|350,apad[n]"]
     mix = "[n]"
     for i, (pth, t, vol) in enumerate(extras):
         inputs += ["-i", str(pth)]
-        ms = int(t * 1000)
+        ms = int(t / speed * 1000)
         fc.append(f"[{i + 2}:a]adelay={ms}|{ms},volume={vol},apad[x{i}]")
         mix += f"[x{i}]"
     fc.append(f"{mix}amix=inputs={1 + len(extras)}:normalize=0:dropout_transition=0[a]")
-    fc.append("[0:v]fps=30,scale=1920:1080:flags=lanczos,format=yuv420p,fade=t=in:st=0:d=0.35[v]")
+    fc.append(f"[0:v]setpts=PTS/{speed:.4f},fps=30,scale=1920:1080:flags=lanczos,format=yuv420p,fade=t=in:st=0:d=0.35[v]")
     out = OUT / f"seg_{SEG}.mp4"
     subprocess.check_call(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]",
-                           "-t", f"{length:.2f}", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
+                           "-t", f"{out_len:.2f}", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                            "-ar", "48000", "-movflags", "+faststart", str(out)])
-    print(f"{SEG}: narration {D:.1f}s -> clip {dur(out):.1f}s  {out}")
+    print(f"{SEG}: narration {D:.1f}s -> clip {dur(out):.1f}s (take {length:.0f}s, x{speed:.2f})  {out}")
     # contact sheet for review (one frame every ~1/16 of the clip)
     n = dur(out)
     subprocess.call(["ffmpeg", "-loglevel", "error", "-y", "-i", str(out), "-vf", f"fps={16 / n:.4f},scale=480:-1,tile=4x4", "-frames:v", "1", str(OUT / f"sheet_{SEG}.jpg")])
