@@ -9,6 +9,7 @@ import { Card, EmptyState, ErrorState, SimulatedBadge, Skeleton } from "@/compon
 import { CountUp } from "@/components/motion";
 import { cn } from "@/components/cn";
 import { useMe } from "../shell";
+import { KavachOffer } from "@/components/kavach-offer";
 
 export default function LoanPage() {
   const t = useTranslations("loan");
@@ -40,6 +41,7 @@ export default function LoanPage() {
               <div><div className="opacity-80">{t("dailyEmi")}</div><div className="num text-[17px] font-semibold">{rupees(loan.daily_emi_paise)}</div></div>
             </div>
           </Card>
+          <KavachOffer loanId={loan.id} />
           <EmiCalendar ledger={loan.emi_ledger} />
         </>
       )}

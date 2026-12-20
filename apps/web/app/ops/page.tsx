@@ -1,10 +1,12 @@
 "use client";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import { useApi } from "@/lib/api";
 import { EarlyWarningPanel } from "@/components/early-warning";
+import { Segmented } from "@/components/segmented";
 import { useTableChanges } from "@/lib/realtime";
 import { rupees, num, pct, istDate } from "@/lib/format";
 import type { Kpis, OpsMap } from "@/lib/types";
@@ -20,13 +22,20 @@ export default function OpsOverview() {
   const map = useApi<OpsMap>("/v1/ops/map", { refreshMs: 60000 });
   useTableChanges(["events", "triggers", "payouts"], () => { kpis.reload(); map.reload(); });
   const k = kpis.data;
+  const [city, setCity] = useState("Mumbai");
+  const cities = Array.from(new Set((map.data?.features ?? []).map((f) => f.properties.city || "Mumbai")));
+  const md = map.data && (() => {
+    const fs = map.data.features.filter((f) => (f.properties.city || "Mumbai") === city);
+    const codes = new Set(fs.map((f) => f.properties.code));
+    return { ...map.data, features: fs, events: map.data.events.filter((e) => codes.has(e.ward_code)) };
+  })();
 
   return (
     <>
       <PageHeader
         eyebrow={t("eyebrow")}
         title={t("title")}
-        right={k && <><Badge tone="accent">{t("mode")}: {k.trigger_mode}</Badge><SimulatedBadge show={k.simulated} /></>}
+        right={k && <>{cities.length > 1 && <Segmented id="city" value={city} onChange={setCity} options={cities.map((c) => ({ value: c, label: c === "Nagpur" ? "Nagpur · heat" : `${c} · rain` }))} />}<Badge tone="accent">{t("mode")}: {k.trigger_mode}</Badge><SimulatedBadge show={k.simulated} /></>}
       />
       {kpis.error ? <Card><ErrorState error={kpis.error} onRetry={kpis.reload} /></Card> : (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
@@ -40,7 +49,7 @@ export default function OpsOverview() {
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_340px]">
         <div>
-          {map.error ? <Card><ErrorState error={map.error} onRetry={map.reload} /></Card> : map.data ? <WardMap data={map.data} /> : <Skeleton className="h-[520px] rounded-[24px]" />}
+          {map.error ? <Card><ErrorState error={map.error} onRetry={map.reload} /></Card> : md ? <WardMap key={city} data={md} /> : <Skeleton className="h-[520px] rounded-[24px]" />}
         </div>
         <Card className="flex max-h-[520px] flex-col p-5">
           <div className="flex items-center justify-between">
@@ -70,7 +79,7 @@ export default function OpsOverview() {
       <EarlyWarningPanel />
       {map.data && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {map.data.features.map(({ properties: w }) => (
+          {md!.features.map(({ properties: w }) => (
             <Card key={w.code} className="p-5">
               <div className="flex items-center justify-between">
                 <div className="text-[17px] font-semibold tracking-tight">{w.name}</div>

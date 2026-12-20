@@ -33,7 +33,7 @@ export default function MerchantHome() {
           <Badge tone="neutral">{m.ward_name}</Badge>
         </div>
         <h1 className="mt-5 text-[28px] font-semibold leading-tight tracking-tight">
-          {policy ? (waiting ? t("waiting") : t("protected")) : t("notProtected")}
+          {policy ? (policy.status === "paused" ? "Cover paused" : waiting ? t("waiting") : t("protected")) : t("notProtected")}
         </h1>
         <p className="mt-1 text-[15px] text-fg-2">
           {m.display_name}

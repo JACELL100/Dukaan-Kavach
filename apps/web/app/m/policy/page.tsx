@@ -8,6 +8,7 @@ import type { Policy } from "@/lib/types";
 import { ButtonLink, Card, EmptyState, ErrorState, KV, Skeleton } from "@/components/ui";
 import { LocaleSwitcher } from "@/components/nav";
 import { useMe } from "../shell";
+import { PremiumLedger } from "@/components/premium-ledger";
 
 const sections = ["what", "when", "how", "emi", "wait", "notCovered", "data", "chain"] as const;
 
@@ -40,6 +41,7 @@ export default function PolicyPage() {
           <Link href={`/proof/policy/${data.id}`} className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-accent"><ShieldCheck className="size-4" /> {t("proof")}</Link>
         </Card>
       )}
+      {id && <PremiumLedger policyId={id} onChange={reload} />}
       <Card className="p-5">
         {sections.map((s) => (
           <section key={s} className="border-b border-line py-4 first:pt-0 last:border-0 last:pb-0">

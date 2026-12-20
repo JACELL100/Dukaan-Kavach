@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel
 
+from ..config import settings
 from ..db import get_db
 from ..deps import ApiError, User, check_owner, current_user, not_found, require_merchant
 from ..services import artifacts, chain, explainer, forecaster, idempotency, ingest_weather, insurance, simulator
@@ -62,7 +63,7 @@ def me(user: User = Depends(current_user)):
     db = get_db()
     prof = db.one("select * from profiles where id = :id", {"id": user.id})
     m = get_merchant(user.merchant_id) if user.merchant_id else None
-    pol = db.one("select * from policies where merchant_id = :m and status = 'active' order by created_at desc limit 1",
+    pol = db.one("select * from policies where merchant_id = :m and status in ('active', 'paused') order by created_at desc limit 1",
                  {"m": user.merchant_id}) if user.merchant_id else None
     return {"user": {"id": user.id, "email": user.email, "role": user.role},
             "profile": {k: (prof or {}).get(k) for k in ("id", "role", "merchant_id", "full_name", "language")},
@@ -308,6 +309,84 @@ def weather(ward_code: str, user: User = Depends(current_user)):
     except Exception:  # noqa: BLE001 - the ML layer must never break the weather card
         pass
     return w
+
+
+class PauseBody(BaseModel):
+    reason: str | None = None
+
+
+def _my_policy(policy_id: str, user: User) -> dict:
+    p = get_db().one("select * from policies where id = :id", {"id": policy_id})
+    if not p:
+        raise not_found("policy")
+    check_owner(user, p["merchant_id"])
+    return p
+
+
+@router.get("/v1/policies/{policy_id}/ledger")
+def premium_ledger(policy_id: str, user: User = Depends(current_user)):
+    """Premiums deducted from daily settlement, with totals (simulated settlement rails)."""
+    p = _my_policy(policy_id, user)
+    db = get_db()
+    rows = db.all("select date, amount_paise, status from premiums where policy_id = :p order by date desc limit 120", {"p": policy_id})
+    tot = db.one("select coalesce(sum(amount_paise), 0) as s, count(*) as n from premiums where policy_id = :p", {"p": policy_id})
+    month = str(date.today())[:7]
+    mtot = db.scalar("select coalesce(sum(amount_paise), 0) as s from premiums where policy_id = :p and substr(cast(date as text), 1, 7) = :m",
+                     {"p": policy_id, "m": month})
+    paid = db.scalar("select coalesce(sum(amount_paise), 0) as s from payouts where policy_id = :p", {"p": policy_id})
+    return {"policy_id": policy_id, "status": p["status"], "premium_daily_paise": p["premium_daily_paise"],
+            "total_paise": int(tot["s"] or 0), "days_paid": int(tot["n"] or 0), "this_month_paise": int(mtot or 0),
+            "payouts_received_paise": int(paid or 0),
+            "items": [{"date": str(r["date"])[:10], "amount_paise": int(r["amount_paise"]), "status": r["status"]} for r in rows],
+            "simulated": True}
+
+
+@router.post("/v1/policies/{policy_id}/pause")
+def pause_policy(policy_id: str, body: PauseBody | None = None, user: User = Depends(current_user)):
+    """Stop daily premium deductions. Cover is also paused: no payouts while paused."""
+    p = _my_policy(policy_id, user)
+    if p["status"] != "active":
+        raise ApiError(409, "conflict", f"policy is {p['status']}, not active")
+    get_db().execute("update policies set status = 'paused' where id = :id", {"id": policy_id})
+    return insurance.policy_view(get_db().one("select * from policies where id = :id", {"id": policy_id}))
+
+
+@router.post("/v1/policies/{policy_id}/resume")
+def resume_policy(policy_id: str, user: User = Depends(current_user)):
+    """Restart deductions and cover. Resuming restarts the 7-day waiting period, so nobody can resume just before a storm."""
+    p = _my_policy(policy_id, user)
+    if p["status"] != "paused":
+        raise ApiError(409, "conflict", f"policy is {p['status']}, not paused")
+    from datetime import timedelta as _td
+    wu = (date.today() + _td(days=settings.waiting_days)).isoformat()
+    get_db().execute("update policies set status = 'active', waiting_until = :w where id = :id", {"id": policy_id, "w": wu})
+    return insurance.policy_view(get_db().one("select * from policies where id = :id", {"id": policy_id}))
+
+
+@router.get("/v1/loans/{loan_id}/kavach-offer")
+def kavach_offer(loan_id: str, user: User = Depends(current_user)):
+    """Lender loop: an active Kavach policy with EMI-first lowers the lender's expected loss, so the rate can drop."""
+    db = get_db()
+    ln = db.one("select * from loans where id = :id", {"id": loan_id})
+    if not ln:
+        raise not_found("loan")
+    check_owner(user, ln["merchant_id"])
+    pol = db.one("select * from policies where merchant_id = :m and status = 'active' order by created_at desc limit 1", {"m": ln["merchant_id"]})
+    led = db.one("select count(*) as n, sum(case when status = 'covered_by_kavach' then 1 else 0 end) as k, "
+                 "sum(case when status = 'bounced' then 1 else 0 end) as x from emi_ledger where loan_id = :l", {"l": loan_id})
+    base_apr, cut_bps = 0.24, 250 if (pol and pol.get("emi_first")) else 0   # typical unsecured merchant-loan APR (simulated)
+    new_apr = base_apr - cut_bps / 10000
+    out = int(ln["outstanding_paise"] or 0)
+    yearly_saving = int(out * cut_bps / 10000)
+    return {"loan_id": loan_id, "eligible": bool(cut_bps), "has_policy": bool(pol), "emi_first": bool(pol and pol.get("emi_first")),
+            "base_apr": base_apr, "kavach_apr": round(new_apr, 4), "rate_cut_bps": cut_bps,
+            "outstanding_paise": out, "yearly_saving_paise": yearly_saving,
+            "emis_total": int(led["n"] or 0), "emis_covered_by_kavach": int(led["k"] or 0), "emis_missed": int(led["x"] or 0),
+            "lender_case": {"default_prob_without": 0.062, "default_prob_with": 0.041, "lgd": 0.65,
+                            "expected_loss_cut_bps": int((0.062 - 0.041) * 0.65 * 10000)},
+            "why": ("Bad-weather days are when EMIs bounce. Kavach pays the EMI first on those days, so the lender's expected loss "
+                    "falls by about 1.4% of the book a year; we pass about 2.5% of APR back to the merchant."),
+            "simulated": True}
 
 
 @router.get("/v1/early-warnings")

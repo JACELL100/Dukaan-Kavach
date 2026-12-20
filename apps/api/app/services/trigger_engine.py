@@ -114,7 +114,7 @@ def evaluate(ward: str, d: date, mode: str | None = None, replay: bool = False, 
 def run(d: date | None = None, wards: list[str] | None = None, mode: str | None = None) -> dict:
     d = d or date.today()
     out = []
-    for w in wards or WARD_CODES:
+    for w in wards or [r["code"] for r in get_db().all("select code from wards order by code")]:
         r = evaluate(w, d, mode)
         out.append({"ward_code": w, "fired": r["trigger"]["fired"], "index_value": r["trigger"]["index_value"],
                     "alr": r["trigger"]["area_loss_ratio"], "payouts": len(r["payouts"])})

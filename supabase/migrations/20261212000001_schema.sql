@@ -27,7 +27,8 @@ create table if not exists public.wards (
   flood_risk numeric,
   heat_risk numeric,
   trigger_freq_per_year numeric,
-  localities jsonb
+  localities jsonb,
+  city text default 'Mumbai'
 );
 
 -- merchants & sales (simulated sales; real OSM coordinates)

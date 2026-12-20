@@ -36,7 +36,7 @@ export default function ReplayPage() {
   const [ward, setWard] = useState<string>("");
   const [date, setDate] = useState<string>("");
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>("3600");
-  const days = useApi<{ ward_code: string; items: { date: string; precip_mm: number; apparent_tmax_c: number }[] }>(ward ? `/v1/ops/replay/days?ward_code=${ward}` : null);
+  const days = useApi<{ ward_code: string; peril?: "rain" | "heat"; items: { date: string; precip_mm: number; apparent_tmax_c: number; tmax_c?: number }[] }>(ward ? `/v1/ops/replay/days?ward_code=${ward}` : null);
 
   const [running, setRunning] = useState(false);
   const [start, setStart] = useState<Start | null>(null);
@@ -83,6 +83,8 @@ export default function ReplayPage() {
   const last = hours[hours.length - 1];
   const chart = hours.map((h) => ({ label: istHour(h.ts), expected: h.cum_expected_paise, actual: h.cum_actual_paise }));
   const threshold = start?.threshold;
+  const heat = days.data?.peril === "heat";
+  const peakTemp = hours.reduce((m, h) => Math.max(m, h.temp_c), 0);
 
   return (
     <>
@@ -100,7 +102,7 @@ export default function ReplayPage() {
               <div className="mb-2 text-[13px] font-medium text-fg-2">{t("day")}</div>
               {days.loading ? <Skeleton className="h-10" /> : days.error ? <span className="text-[13px] text-danger">{days.error.message}</span> : days.data?.items.length === 0 ? <span className="text-[13px] text-fg-2">{t("noDays")}</span> : (
                 <select value={date} onChange={(e) => setDate(e.target.value)} className="num h-10 w-full rounded-xl bg-surface-2 px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                  {days.data?.items.map((d) => <option key={d.date} value={d.date}>{istDate(d.date)} — {num(d.precip_mm, 1)} mm</option>)}
+                  {days.data?.items.map((d) => <option key={d.date} value={d.date}>{istDate(d.date)} — {days.data?.peril === "heat" ? `${num(d.tmax_c ?? d.apparent_tmax_c, 1)} °C` : `${num(d.precip_mm, 1)} mm`}</option>)}
                 </select>
               )}
             </div>
@@ -118,7 +120,11 @@ export default function ReplayPage() {
 
       <div className="mt-6 grid gap-4 md:grid-cols-4">
         <Metric label={t("hour")} value={last ? `${String(last.hour).padStart(2, "0")}:00` : "—"} />
-        <Metric label={t("rain")} value={last ? <CountUp value={last.cum_precip_mm} format={(n) => `${n.toFixed(1)} mm`} /> : "—"} sub={threshold ? `${t("threshold")} ${num(threshold, 1)} mm` : undefined} hot={Boolean(last && threshold && last.cum_precip_mm >= threshold)} />
+        {heat ? (
+          <Metric label="Feels like, peak so far" value={last ? <CountUp value={peakTemp} format={(n) => `${n.toFixed(1)} °C`} /> : "—"} sub={threshold ? `Heat threshold ${num(threshold, 1)} °C (air temp)` : undefined} hot={peakTemp >= 45} />
+        ) : (
+          <Metric label={t("rain")} value={last ? <CountUp value={last.cum_precip_mm} format={(n) => `${n.toFixed(1)} mm`} /> : "—"} sub={threshold ? `${t("threshold")} ${num(threshold, 1)} mm` : undefined} hot={Boolean(last && threshold && last.cum_precip_mm >= threshold)} />
+        )}
         <Metric label="ALR" value={last ? pct(last.alr) : "—"} sub={start ? t("merchants", { n: start.n_merchants }) : undefined} hot={Boolean(last && last.alr >= 0.3)} />
         <Metric label={t("paidOut")} value={done ? rupees(done.total_paise) : rupees(log.filter((l) => l.kind === "payout").reduce((s, l) => s + (l.data as Payout).amount_paise, 0))} sub={done ? t("payouts", { n: done.payouts }) : undefined} />
       </div>

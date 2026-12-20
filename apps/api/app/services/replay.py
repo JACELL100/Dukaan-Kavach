@@ -33,9 +33,16 @@ def lookup(rid: str) -> dict | None:
     return _pending.get(rid)
 
 
+def is_heat_ward(ward: str) -> bool:
+    w = get_db().one("select flood_risk, heat_risk from wards where code = :c", {"c": ward}) or {}
+    return float(w.get("heat_risk") or 0) > float(w.get("flood_risk") or 0)
+
+
 def top_days(ward: str, n: int = 10) -> list[dict]:
-    return get_db().all("select date, precip_mm, apparent_tmax_c from weather_daily where ward_code = :w and "
-                        "date >= '2023-01-01' order by precip_mm desc limit :n", {"w": ward, "n": n})
+    """Heaviest real rain days, or hottest real days for heat-belt wards."""
+    col = "tmax_c" if is_heat_ward(ward) else "precip_mm"
+    return get_db().all(f"select date, precip_mm, apparent_tmax_c, tmax_c from weather_daily where ward_code = :w and "
+                        f"date >= '2023-01-01' order by {col} desc limit :n", {"w": ward, "n": n})
 
 
 def sse(event: str, data) -> str:
@@ -90,7 +97,8 @@ async def stream(d_str: str, ward: str, speed: float = 3600.0) -> AsyncIterator[
         yield sse("error", {"code": "not_found", "message": "no sales history for that date"})
         return
     yield sse("start", {"date": d.isoformat(), "ward_code": ward, "ward_name": wrow["name"], "n_merchants": n,
-                        "threshold": runtime.RAIN_MM, "mode": mode, "simulated_sales": True, "weather": "open-meteo"})
+                        "threshold": runtime.HEAT_ABS if is_heat_ward(ward) else runtime.RAIN_MM,
+                        "peril": "heat" if is_heat_ward(ward) else "rain", "mode": mode, "simulated_sales": True, "weather": "open-meteo"})
     delay = max(0.05, 3600.0 / max(1.0, float(speed)))
     heads = db.all("select * from replay_headlines where date = :d order by published_at limit 5", {"d": d.isoformat()})
     sent_heavy = False

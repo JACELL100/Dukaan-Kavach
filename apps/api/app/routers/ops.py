@@ -75,7 +75,7 @@ def ops_map(user: User = Depends(ops_user)):
                                      "trigger_freq_per_year": w["trigger_freq_per_year"], "today_precip_mm": tp,
                                      "forecast_max_precip_mm": fc_max, "merchants": counts.get(w["code"], 0),
                                      "active_policies": pols.get(w["code"], 0), "active_events": active,
-                                     "centroid": [w["centroid_lon"], w["centroid_lat"]],
+                                     "centroid": [w["centroid_lon"], w["centroid_lat"]], "city": w.get("city") or "Mumbai",
                                      "tomorrow_rain_trigger_prob": (nc or {}).get("rain_trigger_prob"),
                                      "tomorrow_heat_prob": (nc or {}).get("heat_prob")}})
     return {"type": "FeatureCollection", "features": feats, "events": [event_view(e) for e in evs]}
@@ -177,8 +177,9 @@ class ReplayBody(BaseModel):
 
 @router.get("/v1/ops/replay/days")
 def replay_days(ward_code: str = "L", user: User = Depends(ops_user)):
-    return {"ward_code": ward_code, "items": [{"date": str(r["date"])[:10], "precip_mm": r["precip_mm"],
-                                              "apparent_tmax_c": r["apparent_tmax_c"]} for r in replay.top_days(ward_code)]}
+    return {"ward_code": ward_code, "peril": "heat" if replay.is_heat_ward(ward_code) else "rain",
+            "items": [{"date": str(r["date"])[:10], "precip_mm": r["precip_mm"], "apparent_tmax_c": r["apparent_tmax_c"],
+                       "tmax_c": r.get("tmax_c")} for r in replay.top_days(ward_code)]}
 
 
 @router.post("/v1/ops/replay")

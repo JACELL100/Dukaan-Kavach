@@ -200,6 +200,7 @@ export type KEvent = {
 };
 
 export type WardProps = {
+  city?: string;
   code: string;
   name: string;
   risk: number;

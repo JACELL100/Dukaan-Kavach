@@ -40,7 +40,13 @@ def model_version() -> str:
 
 def pricing_table(ward: str) -> dict:
     t = load_json("pricing_tables.json") or {"wards": {}}
-    return t["wards"].get(ward) or {"lambda": 1.0, "alr_samples": [0.5], "flood_risk": 0.5, "heat_risk": 0.1}
+    if ward in t["wards"]:
+        return t["wards"][ward]
+    # wards added after the pricing run (e.g. the Nagpur heat-belt wards): use the ward's real trigger frequency
+    from ..db import get_db
+    w = get_db().one("select trigger_freq_per_year, flood_risk, heat_risk from wards where code = :c", {"c": ward}) or {}
+    return {"lambda": float(w.get("trigger_freq_per_year") or 1.0), "alr_samples": [0.15, 0.18, 0.2],
+            "flood_risk": float(w.get("flood_risk") or 0.1), "heat_risk": float(w.get("heat_risk") or 0.5)}
 
 
 def area_stats(ward: str) -> dict:
