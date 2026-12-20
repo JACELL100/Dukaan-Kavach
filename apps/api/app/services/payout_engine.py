@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 from ..config import settings
 from ..db import get_db
-from . import artifacts, chain, emi_shield, explainer
+from . import artifacts, chain, emi_shield, explainer, telegram
 from .hashing import bps, sha256_hex
 
 FORMULA = "amount = floor_to_Rs10(min(daily_cover, baseline * alr)); emi = min(today_emi, amount) if emi_first"
@@ -103,5 +103,7 @@ def pay_trigger(trigger: dict, ward_name: str, replay: bool = False) -> list[dic
             emi_shield.cover(emi, d, emi_amt)
         ins["chain"] = chain.enqueue("payout", pid) if p.get("is_demo") else chain.status_block(None, None, False)
         ins["soundbox_text_hi"] = explainer.soundbox_text_hi(n)
+        if p.get("is_demo") and len(out) < 5:
+            telegram.notify_payout(ins, merchant_name=p.get("display_name"), trigger=trigger)
         out.append(ins)
     return out

@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     program_id: str = ""
     solana_cluster: str = "devnet"
 
+    # telegram notifications (optional)
+    telegram_bot_token: str = ""
+    telegram_ops_chat_id: str = ""
+    telegram_merchant_chat_id: str = ""
+
     # engine
     cron_secret: str = ""
     trigger_mode: str = "weather_only"
@@ -76,6 +81,10 @@ class Settings(BaseSettings):
     @property
     def chain_enabled(self) -> bool:
         return bool(self.program_id and self.solana_keypair_json)
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return bool(self.telegram_bot_token)
 
 
 settings = Settings()

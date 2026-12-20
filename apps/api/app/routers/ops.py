@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from ..config import settings
 from ..db import get_db
 from ..deps import ApiError, User, current_user, not_found, require_ops
-from ..services import artifacts, chain, ingest_weather, lender_sim, replay, runtime
+from ..services import artifacts, chain, ingest_weather, lender_sim, replay, runtime, telegram
 from .merchant import PAYOUT_SQL, payout_view
 
 router = APIRouter()
@@ -246,3 +246,23 @@ def fraud_flags(user: User = Depends(ops_user)):
     rows = get_db().all("select f.*, m.display_name, m.ward_code from fraud_flags f join merchants m on "
                         "m.id = f.merchant_id order by f.date desc, f.score desc limit 100")
     return {"items": rows, "simulated": True}
+
+
+@router.get("/v1/ops/telegram/status")
+def telegram_status(user: User = Depends(ops_user)):
+    return telegram.health()
+
+
+class TelegramTestBody(BaseModel):
+    chat_id: str | None = None
+    message: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/v1/ops/telegram/test")
+def telegram_test(body: TelegramTestBody | None = None, user: User = Depends(ops_user)):
+    res = telegram.notify_test(body.chat_id if body else None, body.message if body else None)
+    if res.get("skipped"):
+        raise ApiError(503, "upstream_unavailable", res.get("reason") or "Telegram is not configured")
+    if not res.get("ok"):
+        raise ApiError(502, "upstream_unavailable", res.get("error") or "Telegram sendMessage failed")
+    return res

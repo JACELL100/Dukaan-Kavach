@@ -15,7 +15,7 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from ..db import get_db
-from . import llm
+from . import llm, telegram
 
 log = logging.getLogger("event_agent")
 NEWS_NS = uuid.UUID("7d3e9f10-2a4b-4c5d-8e6f-7a8b9c0d1e2f")
@@ -193,14 +193,17 @@ def process_item(n: dict, source: str | None = None) -> str:
     db = get_db()
     for w in wards:
         key = f"news:{n['id']}:{w}"
-        db.insert("events", {"id": str(uuid.uuid5(NEWS_NS, key)), "ward_code": w, "peril": c.peril,
-                             "starts_at": c.starts_at or n.get("published_at"), "ends_at": c.ends_at,
-                             "source": source or n.get("source"), "confidence": round(c.confidence, 3),
-                             "status": status, "dedupe_key": key,
-                             "details": {"title": n["title"], "url": n.get("url"), "evidence": c.evidence,
-                                         "locations": c.locations, "severity": c.severity, "news_item_id": n["id"]},
-                             "explanation_en": f"News: \"{c.evidence or n['title']}\" classified as {c.peril} "
-                                               f"({c.severity}, confidence {c.confidence:.2f}).",
-                             "explanation_hi": f"Khabar: {c.peril} ({c.severity}), vishwas {c.confidence:.2f}.",
-                             "created_at": datetime.now(timezone.utc).isoformat()}, on_conflict="dedupe_key")
+        ev_row = {"id": str(uuid.uuid5(NEWS_NS, key)), "ward_code": w, "peril": c.peril,
+                  "starts_at": c.starts_at or n.get("published_at"), "ends_at": c.ends_at,
+                  "source": source or n.get("source"), "confidence": round(c.confidence, 3),
+                  "status": status, "dedupe_key": key,
+                  "details": {"title": n["title"], "url": n.get("url"), "evidence": c.evidence,
+                              "locations": c.locations, "severity": c.severity, "news_item_id": n["id"]},
+                  "explanation_en": f"News: \"{c.evidence or n['title']}\" classified as {c.peril} "
+                                    f"({c.severity}, confidence {c.confidence:.2f}).",
+                  "explanation_hi": f"Khabar: {c.peril} ({c.severity}), vishwas {c.confidence:.2f}.",
+                  "created_at": datetime.now(timezone.utc).isoformat()}
+        inserted = db.insert("events", ev_row, on_conflict="dedupe_key")
+        if inserted:
+            telegram.notify_event_alert(ev_row)
     return "confirmed" if status == "confirmed" else "review"

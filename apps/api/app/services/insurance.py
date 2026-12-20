@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from ..config import settings
 from ..db import get_db, new_id
-from . import artifacts, chain, explainer, forecaster, pricing, runtime
+from . import artifacts, chain, explainer, forecaster, pricing, runtime, telegram
 from .hashing import milli, sha256_hex
 
 WORDING_VERSION = "pw-2026-12-v1"
@@ -80,6 +80,9 @@ def accept(quote: dict, emi_first: bool) -> dict:
     is_demo = db.scalar("select is_demo from merchants where id = :id", {"id": quote["merchant_id"]})
     ch = chain.enqueue("policy", pid) if is_demo else chain.status_block(None, None, False)
     row = db.one("select * from policies where id = :id", {"id": pid})
+    merch = db.one("select m.display_name, m.ward_code, w.name as ward_name from merchants m "
+                   "left join wards w on w.code = m.ward_code where m.id = :id", {"id": quote["merchant_id"]})
+    telegram.notify_policy_purchased(row, merch)
     return policy_view(row, chain_block=ch)
 
 

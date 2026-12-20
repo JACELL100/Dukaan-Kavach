@@ -23,7 +23,7 @@ from .config import settings
 from .db import get_db
 from .ratelimit import limiter
 from .routers import assistant, jobs, merchant, ops, proof
-from .services import artifacts, chain, llm, runtime
+from .services import artifacts, chain, llm, runtime, telegram
 
 
 class JsonFormatter(logging.Formatter):
@@ -102,7 +102,7 @@ def health():
     return {"status": "ok" if db.ping() else "degraded", "time": datetime.now(timezone.utc).isoformat(),
             "model_version": artifacts.model_version(), "db": db.kind, "trigger_mode": runtime.trigger_mode(),
             "chain": chain.health(), "llm": {"providers": llm.order(), "configured": llm.configured()},
-            "stt": {"configured": bool(settings.groq_api_key)}, "dev_auth": settings.dev_auth}
+            "stt": {"configured": bool(settings.groq_api_key)}, "telegram": telegram.health(), "dev_auth": settings.dev_auth}
 
 
 for r in (merchant.router, ops.router, proof.router, assistant.router, jobs.router):

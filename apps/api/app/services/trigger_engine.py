@@ -10,7 +10,7 @@ import uuid
 from datetime import date, datetime, timezone
 
 from ..db import get_db
-from . import area_detector, artifacts, chain, explainer, payout_engine, runtime
+from . import area_detector, artifacts, chain, explainer, payout_engine, runtime, telegram
 from .hashing import bps, milli, sha256_hex
 
 TRIGGER_NS = uuid.UUID("9e0c3f7a-1b2d-4e5f-8a9b-c0d1e2f3a4b5")
@@ -104,6 +104,8 @@ def evaluate(ward: str, d: date, mode: str | None = None, replay: bool = False, 
     if row.get("fired") and not row.get("chain_signature"):
         chain.enqueue("trigger", row["id"])
     payouts = payout_engine.pay_trigger(row, ward_row["name"], replay=replay) if (row["fired"] and pay) else []
+    if row["fired"] and (payouts or not (existing and existing.get("fired"))):
+        telegram.notify_trigger_fired(row, ward_row["name"], n_payouts=len(payouts), replay=replay)
     row["payouts_created"] = len(payouts)
     row["chain"] = chain.status_block(row.get("chain_signature"), row.get("chain_pda"), bool(row["fired"]))
     return {"trigger": row, "payouts": payouts, "area": area}
