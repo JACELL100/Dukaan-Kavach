@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     call_require_audio: bool = True
     call_hours_start: int = 9
     call_hours_end: int = 20
+    demo_call_number: str = ""  # default destination for chat-initiated calls (set in .env, never committed)
     call_auto: bool = True   # queue warning / payout / premium calls automatically (only consenting shops with a phone)
 
     # engine

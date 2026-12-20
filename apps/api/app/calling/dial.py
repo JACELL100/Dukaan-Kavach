@@ -35,7 +35,9 @@ def find_merchant(q: str | None) -> dict | None:
 
 
 async def main(a) -> int:
-    number = normalize(a.number)
+    if not (a.number or settings.demo_call_number):
+        sys.exit("no number given and DEMO_CALL_NUMBER is not set")
+    number = normalize(a.number or settings.demo_call_number)
     m = find_merchant(a.merchant)
     ctx: dict = {}
     if m:
@@ -84,7 +86,7 @@ async def main(a) -> int:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("number")
+    ap.add_argument("number", nargs="?", default=None, help="default: DEMO_CALL_NUMBER from .env")
     ap.add_argument("--purpose", default="assist", choices=["warning", "payout", "premium", "renewal", "assist", "test"])
     ap.add_argument("--merchant", help="shop name fragment or id (default: Kirana M-1253 Kurla)")
     ap.add_argument("--lang", default="hi", choices=["hi", "en"])
