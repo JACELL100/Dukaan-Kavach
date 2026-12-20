@@ -1,0 +1,73 @@
+name: render-video
+# Renders the explainer film from independent sections (see video2/segments.py).
+# segments=all renders everything; segments=ops,soundbox re-renders just those and reuses the rest.
+on:
+  workflow_dispatch:
+    inputs:
+      segments:
+        description: "Sections to (re)render: all, or a comma list of ids (intro,problem,solution,home,onboard,merchant,ops,soundbox,proof,ml,roles,business,outro)"
+        default: "all"
+      assemble:
+        description: "Assemble the final film afterwards"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REL: video-segments
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: python3 video2/plan.py "${{ inputs.segments }}" >> "$GITHUB_OUTPUT"
+      - name: Ensure release for section clips
+        run: gh release view "$REL" >/dev/null 2>&1 || gh release create "$REL" --prerelease --title "Explainer film sections" --notes "Rendered by the render-video workflow. seg_*.mp4 = sections, Dukaan-Kavach-film.mp4 = the assembled film."
+
+  render:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 13
+      matrix:
+        seg: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-ui-core >/dev/null
+          pip install -q playwright edge-tts "psycopg[binary]"
+          playwright install --with-deps chromium >/dev/null
+      - name: Render ${{ matrix.seg }}
+        env:
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python video2/render_segment.py "${{ matrix.seg }}"
+      - name: Store section clip
+        run: gh release upload "$REL" "video2/out/seg_${{ matrix.seg }}.mp4" --clobber
+
+  assemble:
+    needs: [plan, render]
+    if: ${{ always() && inputs.assemble && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Fetch all section clips
+        run: mkdir -p video2/out && gh release download "$REL" -p "seg_*.mp4" -D video2/out --clobber
+      - run: python3 video2/assemble.py
+      - name: Publish film
+        run: gh release upload "$REL" video2/out/Dukaan-Kavach-film.mp4 --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dukaan-Kavach-film
+          path: video2/out/Dukaan-Kavach-film.mp4

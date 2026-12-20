@@ -68,7 +68,13 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
     (p: Payout) => {
       setCurrent(p);
       if (!enabled) return;
-      speak(p.soundbox_text_hi || p.explanation_hi, "hi-IN", { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false) });
+      // Animate the speaker even when the browser has no Hindi voice (or can't speak at all).
+      setSpeaking(true);
+      const t0 = Date.now();
+      const stop = setTimeout(() => setSpeaking(false), 7000);
+      speak(p.soundbox_text_hi || p.explanation_hi, "hi-IN", {
+        onEnd: () => { if (Date.now() - t0 > 2500) { clearTimeout(stop); setSpeaking(false); } }, // ignore instant failures
+      });
     },
     [enabled],
   );
