@@ -1,0 +1,81 @@
+{
+ "trained_at": "2026-12-20T05:22:20.097329+00:00",
+ "repo": "JacellJamble/dukaan-kavach-models",
+ "rain_nowcaster": {
+  "target": "next-day ward rainfall >= 115.6 mm (IMD very heavy rain; payout threshold)",
+  "train_rows": 41640,
+  "test_rows": 10878,
+  "test_period": "2022-01-01..",
+  "positives_train": 117,
+  "positives_test": 28,
+  "roc_auc": 0.8851,
+  "pr_auc": 0.0183,
+  "base_rate": 0.00257,
+  "brier": 0.00344,
+  "features": [
+   "precip_mm",
+   "p3",
+   "p7",
+   "p14",
+   "tmax_c",
+   "tmin_c",
+   "apparent_tmax_c",
+   "a3",
+   "a7",
+   "trange",
+   "doy_sin",
+   "doy_cos",
+   "month"
+  ]
+ },
+ "heat_nowcaster": {
+  "target": "next-day ward apparent max temperature >= 40 C",
+  "train_rows": 41640,
+  "test_rows": 10878,
+  "test_period": "2022-01-01..",
+  "positives_train": 550,
+  "positives_test": 477,
+  "roc_auc": 0.9664,
+  "pr_auc": 0.5767,
+  "base_rate": 0.04385,
+  "brier": 0.03222,
+  "features": [
+   "precip_mm",
+   "p3",
+   "p7",
+   "p14",
+   "tmax_c",
+   "tmin_c",
+   "apparent_tmax_c",
+   "a3",
+   "a7",
+   "trange",
+   "doy_sin",
+   "doy_cos",
+   "month"
+  ]
+ },
+ "news_classifier": {
+  "classes": [
+   "none",
+   "rain",
+   "flood",
+   "heat",
+   "bandh",
+   "power"
+  ],
+  "examples": 1113,
+  "test_examples": 279,
+  "label_source": "Llama (Groq) labels on real headlines",
+  "macro_f1": 0.6412,
+  "disruption_f1": 0.7674,
+  "label_counts": {
+   "none": 808,
+   "rain": 109,
+   "power": 67,
+   "heat": 58,
+   "bandh": 55,
+   "flood": 16
+  }
+ }
+}
