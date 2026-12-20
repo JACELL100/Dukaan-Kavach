@@ -27,7 +27,7 @@ def overview(user: User = Depends(insurer_user)):
                     coalesce(sum(p.premium_daily_paise), 0) as prem_day
                     from policies p join merchants m on m.id = p.merchant_id where p.status = 'active' group by m.ward_code""")
     prem = db.all("""select m.ward_code, coalesce(sum(r.amount_paise), 0) as s from premiums r join policies p on p.id = r.policy_id
-                     join merchants m on m.id = p.merchant_id group by m.ward_code""")
+                     join merchants m on m.id = p.merchant_id where r.status <> 'failed' group by m.ward_code""")
     pay = db.all("""select m.ward_code, count(*) as n, coalesce(sum(y.amount_paise), 0) as s, coalesce(sum(y.emi_covered_paise), 0) as e
                     from payouts y join merchants m on m.id = y.merchant_id where cast(y.calc as text) not like :rp group by m.ward_code""", {"rp": RP})
     rep = db.one("""select count(*) as n, coalesce(sum(y.amount_paise), 0) as s, count(distinct y.trigger_id) as t

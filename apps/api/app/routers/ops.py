@@ -24,7 +24,7 @@ def kpis(user: User = Depends(ops_user)):
     db = get_db()
     today = date.today().isoformat()
     ap = db.scalar("select count(*) as n from policies where status = 'active' and end_date >= :d", {"d": today})
-    prem = db.scalar("select coalesce(sum(amount_paise), 0) as s from premiums") or 0
+    prem = db.scalar("select coalesce(sum(amount_paise), 0) as s from premiums where status <> 'failed'") or 0
     pay = db.one("select coalesce(sum(amount_paise), 0) as s, count(*) as n, coalesce(sum(emi_covered_paise), 0) as e, "
                  "sum(case when emi_covered_paise > 0 then 1 else 0 end) as ne from payouts")
     review = db.scalar("select count(*) as n from events where status = 'detected' and confidence >= 0.5 "

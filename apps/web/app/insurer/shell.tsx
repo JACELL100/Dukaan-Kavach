@@ -17,6 +17,7 @@ export function InsurerShell({ children }: { children: ReactNode }) {
             <Wordmark /> <span className="hidden text-fg-2 sm:inline">· Insurer</span>
           </Link>
           <div className="flex items-center gap-2">
+            <Link href="/calls" className="hidden h-8 items-center rounded-full px-3 text-[13px] text-fg-2 hover:text-fg sm:flex">AI calls</Link>
             <div className="hidden md:block"><DevRoleSwitcher /></div>
             <div className="hidden sm:block"><LocaleSwitcher /></div>
             <ThemeToggle />

@@ -103,9 +103,13 @@ def policy_view(p: dict, chain_block: dict | None = None, with_premiums: bool = 
 def deduct_premiums(d: date) -> dict:
     """Daily job: premium deducted from (simulated) settlement for every active policy."""
     db = get_db()
-    pols = db.all("select id, premium_daily_paise from policies where status = 'active' and start_date <= :d "
-                  "and end_date >= :d", {"d": d.isoformat()})
+    prev = (d - timedelta(days=1)).isoformat()
+    pols = db.all("select p.id, p.premium_daily_paise, s.amount_paise as sales from policies p "
+                  "left join daily_sales s on s.merchant_id = p.merchant_id and s.date = :prev "
+                  "where p.status = 'active' and p.start_date <= :d and p.end_date >= :d", {"d": d.isoformat(), "prev": prev})
+    # deducted from yesterday's settlement; if that settlement was too small (shop shut / very low sales) -> failed
+    def status(p):
+        return "failed" if p["sales"] is not None and int(p["sales"]) < int(p["premium_daily_paise"]) * 2 else "deducted_from_settlement"
     n = db.bulk_insert("premiums", ["policy_id", "date", "amount_paise", "status"],
-                       [(p["id"], d.isoformat(), p["premium_daily_paise"], "deducted_from_settlement") for p in pols],
-                       "policy_id, date")
+                       [(p["id"], d.isoformat(), p["premium_daily_paise"], status(p)) for p in pols], "policy_id, date")
     return {"date": d.isoformat(), "policies": len(pols), "rows": n}

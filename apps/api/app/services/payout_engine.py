@@ -105,5 +105,8 @@ def pay_trigger(trigger: dict, ward_name: str, replay: bool = False) -> list[dic
         ins["soundbox_text_hi"] = explainer.soundbox_text_hi(n)
         if p.get("is_demo") and len(out) < 5:
             telegram.notify_payout(ins, merchant_name=p.get("display_name"), trigger=trigger)
+        if p.get("is_demo"):
+            from . import calls
+            calls.on_payout({**ins, "baseline_paise": baseline}, trigger, ward_name)
         out.append(ins)
     return out

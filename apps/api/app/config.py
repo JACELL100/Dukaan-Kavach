@@ -58,6 +58,29 @@ class Settings(BaseSettings):
     telegram_ops_chat_id: str = ""
     telegram_merchant_chat_id: str = ""
 
+    # AI calling agent (OpenLine SIM gateway; the worker runs on the venue laptop: python -m app.calling)
+    openline_url: str = "http://127.0.0.1:8787"
+    openline_api_key: str = ""
+    openline_device_id: str = ""
+    call_agent_host: str = "127.0.0.1"
+    call_agent_port: int = 9101
+    call_agent_ws_url: str = "ws://127.0.0.1:9101/agent"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    groq_model_agent: str = "openai/gpt-oss-120b"
+    openrouter_models: str = "nvidia/nemotron-3.5-lightning:free,google/gemma-4-26b-a4b-it:free"
+    call_stt_model: str = "whisper-large-v3-turbo"
+    call_tts_voice: str = "hi-IN-SwaraNeural"
+    call_tts_voice_en: str = "en-IN-NeerjaNeural"
+    call_max_attempts: int = 2
+    call_retry_minutes: int = 2
+    call_max_seconds: int = 300
+    call_queue_ttl_minutes: int = 60
+    call_require_audio: bool = True
+    call_hours_start: int = 9
+    call_hours_end: int = 20
+    call_auto: bool = True   # queue warning / payout / premium calls automatically (only consenting shops with a phone)
+
     # engine
     cron_secret: str = ""
     trigger_mode: str = "weather_only"

@@ -72,6 +72,9 @@ def run(as_of: str | None = None, send: bool = True) -> dict:
                 tag = " [BACKTEST]" if demo else ""
                 telegram.send_early_warning(w["name"], peril, lvl, p, lift, for_date, tag, en, hi)
                 db.execute("update early_warnings set telegram_sent = :t where id = :id", {"t": True, "id": row["id"]})
+                if not demo:  # real forecasts only: no phone calls for back-dated demos
+                    from . import calls
+                    calls.on_warning(w["code"], w["name"], peril, p, for_date, row["id"])
             created.append(row)
     scored.sort(key=lambda x: -x["prob"])
     return {"as_of": d.isoformat(), "for_date": for_date, "demo": demo, "warnings": created, "scored": scored[:12],

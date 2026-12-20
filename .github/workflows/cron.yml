@@ -7,6 +7,7 @@ on:
     - cron: "7,37 * * * *"   # news every 30 min
     - cron: "0 19 * * *"     # daily at 00:30 IST
     - cron: "30 13 * * *"    # 19:00 IST: AI early warning for tomorrow
+    - cron: "0 5 * * *"      # 10:30 IST: AI calls for failed premiums / renewals (inside calling hours)
   workflow_dispatch:
     inputs:
       job:
@@ -33,6 +34,7 @@ jobs:
           elif [ "$SCHED" = "7,37 * * * *" ]; then JOBS="ingest-news"
           elif [ "$SCHED" = "0 19 * * *" ]; then JOBS="daily"
           elif [ "$SCHED" = "30 13 * * *" ]; then JOBS="early-warning"
+          elif [ "$SCHED" = "0 5 * * *" ]; then JOBS="call-sweep"
           else JOBS="ingest-weather tick-sales run-triggers"; fi
           for p in $JOBS; do
             echo "== $p"

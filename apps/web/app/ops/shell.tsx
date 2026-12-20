@@ -19,6 +19,7 @@ const tabs = [
   { href: "/ops/lender", k: "lender" },
   { href: "/ops/settings", k: "settings" },
 ] as const;
+const extra = [{ href: "/calls", label: "AI calls" }, { href: "/insurer", label: "Insurer" }];
 
 export function OpsShell({ children }: { children: ReactNode }) {
   const t = useTranslations("opsnav");
@@ -47,6 +48,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          {extra.map((x) => <Link key={x.href} href={x.href} className="relative shrink-0 px-3 pt-1 pb-3 text-[14px] font-medium text-fg-2 transition-colors hover:text-fg">{x.label}</Link>)}
         </nav>
       </GlassBar>
       <div className="mx-auto max-w-7xl px-5 pt-3 md:hidden"><DevRoleSwitcher /></div>

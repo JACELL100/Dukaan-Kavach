@@ -1,0 +1,6 @@
+# Call worker only (runs on the venue laptop next to the OpenLine SIM gateway). Not needed on Render.
+-r requirements.txt
+edge-tts>=7.0
+miniaudio>=1.61
+webrtcvad-wheels>=2.0.14
+websockets>=13

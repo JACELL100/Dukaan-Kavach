@@ -329,7 +329,7 @@ def premium_ledger(policy_id: str, user: User = Depends(current_user)):
     p = _my_policy(policy_id, user)
     db = get_db()
     rows = db.all("select date, amount_paise, status from premiums where policy_id = :p order by date desc limit 120", {"p": policy_id})
-    tot = db.one("select coalesce(sum(amount_paise), 0) as s, count(*) as n from premiums where policy_id = :p", {"p": policy_id})
+    tot = db.one("select coalesce(sum(amount_paise), 0) as s, count(*) as n from premiums where policy_id = :p and status <> 'failed'", {"p": policy_id})
     month = str(date.today())[:7]
     mtot = db.scalar("select coalesce(sum(amount_paise), 0) as s from premiums where policy_id = :p and substr(cast(date as text), 1, 7) = :m",
                      {"p": policy_id, "m": month})

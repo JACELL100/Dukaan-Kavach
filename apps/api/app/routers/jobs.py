@@ -50,6 +50,12 @@ def early_warning_job(idempotency_key: str | None = Header(None)):
     return _run("early-warning", lambda: {k: v for k, v in early_warning.run().items() if k != "scored"}, idempotency_key)
 
 
+@router.post("/call-sweep")
+def call_sweep_job(idempotency_key: str | None = Header(None)):
+    from ..services import calls
+    return _run("call-sweep", calls.premium_and_renewal_sweep, idempotency_key)
+
+
 @router.post("/ingest-news")
 def ingest_news_job(idempotency_key: str | None = Header(None)):
     return _run("ingest-news", event_agent.ingest, idempotency_key)
