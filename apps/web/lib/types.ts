@@ -42,8 +42,8 @@ export type Policy = {
 };
 
 export type Me = {
-  user: { id: string; email: string | null; role: "merchant" | "ops" };
-  profile: { id: string; role: "merchant" | "ops"; merchant_id: string | null; full_name: string | null; language: string };
+  user: { id: string; email: string | null; role: "merchant" | "ops" | "insurer" };
+  profile: { id: string; role: "merchant" | "ops" | "insurer"; merchant_id: string | null; full_name: string | null; language: string };
   merchant: Merchant | null;
   active_policy: Policy | null;
 };

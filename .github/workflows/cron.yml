@@ -6,6 +6,7 @@ on:
     - cron: "*/15 * * * *"   # weather, live sales tick, triggers (+ keeps Render and Supabase warm)
     - cron: "7,37 * * * *"   # news every 30 min
     - cron: "0 19 * * *"     # daily at 00:30 IST
+    - cron: "30 13 * * *"    # 19:00 IST: AI early warning for tomorrow
   workflow_dispatch:
     inputs:
       job:
@@ -31,6 +32,7 @@ jobs:
           if [ -n "$MANUAL" ]; then JOBS="$MANUAL"
           elif [ "$SCHED" = "7,37 * * * *" ]; then JOBS="ingest-news"
           elif [ "$SCHED" = "0 19 * * *" ]; then JOBS="daily"
+          elif [ "$SCHED" = "30 13 * * *" ]; then JOBS="early-warning"
           else JOBS="ingest-weather tick-sales run-triggers"; fi
           for p in $JOBS; do
             echo "== $p"

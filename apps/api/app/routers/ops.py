@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from ..config import settings
 from ..db import get_db
 from ..deps import ApiError, User, current_user, not_found, require_ops
-from ..services import artifacts, chain, ingest_weather, lender_sim, replay, runtime, telegram
+from ..services import artifacts, chain, early_warning, ingest_weather, lender_sim, replay, runtime, telegram
 from .merchant import PAYOUT_SQL, payout_view
 
 router = APIRouter()
@@ -266,3 +266,15 @@ def telegram_test(body: TelegramTestBody | None = None, user: User = Depends(ops
     if not res.get("ok"):
         raise ApiError(502, "upstream_unavailable", res.get("error") or "Telegram sendMessage failed")
     return res
+
+
+class EarlyWarningBody(BaseModel):
+    as_of: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    send: bool = True
+
+
+@router.post("/v1/ops/early-warning/run")
+def early_warning_run(body: EarlyWarningBody | None = None, user: User = Depends(ops_user)):
+    """Score all wards with the Hugging Face nowcasters. `as_of` = a past date to show what the model would have said."""
+    b = body or EarlyWarningBody()
+    return early_warning.run(b.as_of, b.send)

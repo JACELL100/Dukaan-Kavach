@@ -106,8 +106,8 @@ def _ensure_profile(uid: str, email: str | None, name: str | None, default_role:
 
 def _dev_user(kind: str) -> User:
     kind = kind.strip().lower()
-    if kind not in ("merchant", "ops"):
-        raise ApiError(401, "unauthorized", "X-Dev-User must be 'merchant' or 'ops'")
+    if kind not in ("merchant", "ops", "insurer"):
+        raise ApiError(401, "unauthorized", "X-Dev-User must be 'merchant', 'ops' or 'insurer'")
     uid = str(uuid.uuid5(DEV_NS, kind))
     p = _ensure_profile(uid, f"dev-{kind}@local", f"Dev {kind}", default_role=kind)
     if kind == "merchant" and not p.get("merchant_id"):
@@ -149,6 +149,13 @@ def current_user(request: Request, authorization: str | None = Header(None), x_d
 def require_ops(user: User) -> User:
     if user.role != "ops":
         raise ApiError(403, "forbidden", "ops role required")
+    return user
+
+
+def require_insurer(user: User) -> User:
+    """Insurer console: insurer accounts (read-only portfolio view); ops can see it too."""
+    if user.role not in ("insurer", "ops"):
+        raise ApiError(403, "forbidden", "insurer role required")
     return user
 
 

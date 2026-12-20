@@ -94,16 +94,17 @@ def _features(rows: list[dict]) -> pd.DataFrame:
 _nc_cache: dict[str, tuple[float, dict]] = {}
 
 
-def nowcast(ward_code: str) -> dict | None:
-    """Tomorrow's trigger probabilities for a ward from its last 14 days of real weather."""
-    hit = _nc_cache.get(ward_code)
+def nowcast(ward_code: str, as_of: str | None = None) -> dict | None:
+    """Tomorrow's trigger probabilities for a ward from its last 14 days of real weather (optionally as of a past date)."""
+    ck = f"{ward_code}:{as_of or ''}"
+    hit = _nc_cache.get(ck)
     if hit and hit[0] > time.time():
         return hit[1]
     rain, heat = _load("rain_nowcaster"), _load("heat_nowcaster")
     if not rain and not heat:
         return None
     rows = get_db().all("select date, precip_mm, tmax_c, tmin_c, apparent_tmax_c from weather_daily where ward_code = :w "
-                        "order by date desc limit 14", {"w": ward_code})
+                        "and date <= :d order by date desc limit 14", {"w": ward_code, "d": as_of or "9999-12-31"})
     if not rows:
         return None
     df = _features(rows)
@@ -113,7 +114,7 @@ def nowcast(ward_code: str) -> dict | None:
             x = df[m["features"]].iloc[[-1]]
             out[key] = round(float(m["model"].predict_proba(x)[0, 1]), 4)
             out[key.replace("_prob", "_model")] = m["version"]
-    _nc_cache[ward_code] = (time.time() + 1800, out)
+    _nc_cache[ck] = (time.time() + 1800, out)
     return out
 
 

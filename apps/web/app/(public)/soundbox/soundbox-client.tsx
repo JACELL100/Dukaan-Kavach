@@ -7,7 +7,8 @@ import { env } from "@/lib/env";
 import { getDevUser } from "@/lib/auth";
 import { rupees, istDate } from "@/lib/format";
 import { useTableChanges } from "@/lib/realtime";
-import { speak, speechSupported, unlockSpeech } from "@/lib/speech";
+import { speak, unlockSpeech } from "@/lib/speech";
+import type { Warning } from "@/components/early-warning";
 import type { Payout, Payouts } from "@/lib/types";
 import { RoleGate } from "@/components/gate";
 import dynamic from "next/dynamic";
@@ -20,7 +21,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, SimulatedBadge, Skeleton }
 export default function SoundboxClient() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-12 sm:py-16">
-      <RoleGate role="merchant" allowOps>{(me) => me.merchant ? <SoundboxInner merchantId={me.merchant.id} name={me.merchant.display_name} /> : <PickShop fallbackId={env.demoMerchantId} />}</RoleGate>
+      <RoleGate role="merchant" allowOps>{(me) => me.merchant ? <SoundboxInner merchantId={me.merchant.id} name={me.merchant.display_name} ward={me.merchant.ward_code} /> : <PickShop fallbackId={env.demoMerchantId} />}</RoleGate>
     </div>
   );
 }
@@ -41,12 +42,15 @@ function PickShop({ fallbackId }: { fallbackId: string }) {
           {items.map((x) => <option key={x.id} value={x.id}>{x.display_name}</option>)}
         </select>
       </div>
-      {sel ? <SoundboxInner key={sel} merchantId={sel} name={m?.display_name} /> : <Skeleton className="h-[520px] rounded-[32px]" />}
+      {sel ? <SoundboxInner key={sel} merchantId={sel} name={m?.display_name} ward={m?.ward_code} /> : <Skeleton className="h-[520px] rounded-[32px]" />}
     </div>
   );
 }
 
-function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string }) {
+function SoundboxInner({ merchantId, name, ward }: { merchantId: string; name?: string; ward?: string }) {
+  const warn = useApi<{ items: Warning[] }>(ward ? `/v1/early-warnings?ward_code=${ward}` : null, { refreshMs: 10000 });
+  const seenW = useRef<Set<string> | null>(null);
+  const [alert, setAlert] = useState<Warning | null>(null);
   const t = useTranslations("soundbox");
   const [enabled, setEnabled] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -99,6 +103,19 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
     if (!speaking && queue.current.length) announce(queue.current.shift()!);
   }, [speaking, announce]);
 
+  useEffect(() => {
+    const items = warn.data?.items ?? [];
+    if (!seenW.current) { seenW.current = new Set(items.map((w) => w.id)); return; }
+    const fresh = items.find((w) => !seenW.current!.has(w.id));
+    if (!fresh) return;
+    items.forEach((w) => seenW.current!.add(w.id));
+    setAlert(fresh);
+    if (!enabled) return;
+    setSpeaking(true);
+    const stop = setTimeout(() => setSpeaking(false), 9000);
+    speak(fresh.message_hi, "hi-IN", { onEnd: () => { clearTimeout(stop); setSpeaking(false); } });
+  }, [warn.data, enabled]);
+
   const enable = () => {
     unlockSpeech();
     setEnabled(true);
@@ -117,7 +134,7 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
 
         <div className="mt-8 flex flex-wrap gap-3">
           {!enabled ? (
-            <Button size="lg" onClick={enable} disabled={!speechSupported()}>
+            <Button size="lg" onClick={enable}>
               <Volume2 className="size-5" /> {t("enable")}
             </Button>
           ) : (
@@ -131,8 +148,13 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
             </Button>
           )}
         </div>
-        {!speechSupported() && <p className="mt-3 text-[13px] text-warning">{t("noSpeech")}</p>}
 
+        {alert && (
+          <Card className="mt-8 p-5 ring-1 ring-inset ring-warning/50">
+            <div className="relative z-[2] text-[13px] font-medium text-warning">AI early warning · {alert.for_date} · {(alert.prob * 100).toFixed(1)}%</div>
+            <p lang="hi" className="relative z-[2] mt-1.5 text-[17px] leading-snug">{alert.message_hi}</p>
+          </Card>
+        )}
         <Card className="mt-8 min-h-[148px] p-6">
           {loading ? (
             <div className="space-y-3">
@@ -157,7 +179,7 @@ function SoundboxInner({ merchantId, name }: { merchantId: string; name?: string
       <div className="order-1 md:order-2">
         <div className="spot relative h-[460px] overflow-hidden rounded-[32px] bg-surface shadow-card sm:h-[560px]">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_45%,rgb(138_180_255/0.16),transparent_70%)]" />
-          <Soundbox3D display={current ? rupees(current.amount_paise).replace("₹", "₹ ") : "₹ 0"} speaking={speaking} online={!error} />
+          <Soundbox3D display={alert && (!current || alert.created_at > (current.announced_at || "")) ? "ALERT" : current ? rupees(current.amount_paise).replace("₹", "₹ ") : "₹ 0"} speaking={speaking} online={!error} />
           <div className="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-glass px-3 py-1 text-[11px] text-fg-2 ring-1 ring-inset ring-line backdrop-blur-xl">
             <Move3d className="size-3.5" /> Drag to rotate · right-drag to move · scroll to zoom
           </div>

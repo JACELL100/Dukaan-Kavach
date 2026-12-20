@@ -8,7 +8,7 @@ create extension if not exists pgcrypto;
 -- identity
 create table if not exists public.profiles (
   id uuid primary key,
-  role text not null default 'merchant' check (role in ('merchant','ops')),
+  role text not null default 'merchant' check (role in ('merchant','ops','insurer')),
   merchant_id uuid null,
   full_name text,
   email text,
@@ -312,3 +312,21 @@ create index if not exists merchants_ward_idx on public.merchants (ward_code);
 create index if not exists forecasts_date_idx on public.forecasts (date);
 create index if not exists policies_merchant_idx on public.policies (merchant_id);
 create index if not exists hourly_sales_ts_idx on public.hourly_sales (ts);
+
+-- AI early warnings (rain / heat nowcasts per ward; a heads-up, never a payout trigger)
+create table if not exists public.early_warnings (
+  id uuid primary key,
+  ward_code text not null,
+  as_of date not null,
+  for_date date not null,
+  peril text not null,
+  prob numeric not null,
+  lift numeric,
+  level text not null,
+  message_en text,
+  message_hi text,
+  demo boolean default false,
+  telegram_sent boolean default false,
+  created_at timestamptz default now(),
+  unique (ward_code, for_date, peril)
+);

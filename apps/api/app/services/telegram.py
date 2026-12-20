@@ -160,6 +160,22 @@ def notify_event_alert(event: dict) -> dict:
     return _post_async(text, chat)
 
 
+def send_early_warning(ward: str, peril: str, level: str, prob: float, lift: float, for_date: str, tag: str,
+                       en: str, hi: str) -> dict:
+    """Evening heads-up to merchants (and ops), from the Hugging Face nowcast models."""
+    chat = _merchant_chat()
+    if not settings.telegram_enabled or not chat:
+        return {"ok": False, "skipped": True}
+    icon = "🌧️" if peril == "rain" else "🌡️"
+    text = (
+        f"{icon} <b>AI Early Warning{_esc(tag)} — {_esc(ward)}</b>\n"
+        f"For <code>{_esc(for_date)}</code> · level <b>{_esc(level.upper())}</b> · "
+        f"chance <b>{prob * 100:.1f}%</b> (~{lift:.0f}x normal)\n\n"
+        f"{_esc(en)}\n\n<i>{_esc(hi)}</i>"
+    )
+    return _post_async(text, chat)
+
+
 def notify_test(chat_id: str | None = None, message: str | None = None) -> dict:
     body = _esc(message) if message else "Telegram notifications are connected and working for Dukaan Kavach."
     text = f"✅ <b>Dukaan Kavach — Test Alert</b>\n{body}"

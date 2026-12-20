@@ -2,12 +2,12 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { env } from "@/lib/env";
 
-export type Role = "merchant" | "ops";
+export type Role = "merchant" | "ops" | "insurer";
 export const DEV_COOKIE = "dk_dev_user";
 
 export function getDevUser(): Role | null {
   if (!env.devAuth || typeof document === "undefined") return null;
-  const m = document.cookie.match(new RegExp(`(?:^|; )${DEV_COOKIE}=(merchant|ops)`));
+  const m = document.cookie.match(new RegExp(`(?:^|; )${DEV_COOKIE}=(merchant|ops|insurer)`));
   return (m?.[1] as Role) ?? null;
 }
 

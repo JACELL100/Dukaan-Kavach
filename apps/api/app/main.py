@@ -22,7 +22,7 @@ from slowapi.errors import RateLimitExceeded
 from .config import settings
 from .db import get_db
 from .ratelimit import limiter
-from .routers import assistant, jobs, merchant, ops, proof
+from .routers import assistant, insurer, jobs, merchant, ops, proof
 from .services import artifacts, chain, llm, runtime, telegram
 
 
@@ -105,5 +105,5 @@ def health():
             "stt": {"configured": bool(settings.groq_api_key)}, "telegram": telegram.health(), "dev_auth": settings.dev_auth}
 
 
-for r in (merchant.router, ops.router, proof.router, assistant.router, jobs.router):
+for r in (merchant.router, ops.router, insurer.router, proof.router, assistant.router, jobs.router):
     app.include_router(r)

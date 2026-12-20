@@ -8,8 +8,35 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   return voices.find((v) => v.lang === lang) || voices.find((v) => v.lang.startsWith(base)) || (base === "mr" ? voices.find((v) => v.lang.startsWith("hi")) : undefined);
 }
 
+let current: HTMLAudioElement | null = null;
+
+/** Neural MP3 from our backend (works on laptops with no Hindi voice); falls back to the browser's speech engine. */
 export function speak(text: string, lang = "hi-IN", hooks: { onStart?: () => void; onEnd?: () => void } = {}) {
-  if (!speechSupported() || !text) {
+  if (!text) {
+    hooks.onEnd?.();
+    return;
+  }
+  serverSpeak(text, lang, hooks).catch(() => browserSpeak(text, lang, hooks));
+}
+
+async function serverSpeak(text: string, lang: string, hooks: { onStart?: () => void; onEnd?: () => void }) {
+  const { env } = await import("./env");
+  const { authHeaders } = await import("./auth");
+  const r = await fetch(`${env.apiUrl}/v1/tts?${new URLSearchParams({ text, lang: lang.slice(0, 2) })}`, { headers: await authHeaders() });
+  if (!r.ok) throw new Error(`tts ${r.status}`);
+  const url = URL.createObjectURL(await r.blob());
+  current?.pause();
+  if (speechSupported()) window.speechSynthesis.cancel();
+  const a = new Audio(url);
+  current = a;
+  a.onplay = () => hooks.onStart?.();
+  a.onended = () => { URL.revokeObjectURL(url); hooks.onEnd?.(); };
+  a.onerror = () => { URL.revokeObjectURL(url); hooks.onEnd?.(); };
+  await a.play();
+}
+
+function browserSpeak(text: string, lang: string, hooks: { onStart?: () => void; onEnd?: () => void }) {
+  if (!speechSupported()) {
     hooks.onEnd?.();
     return;
   }

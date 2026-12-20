@@ -310,6 +310,27 @@ def weather(ward_code: str, user: User = Depends(current_user)):
     return w
 
 
+@router.get("/v1/early-warnings")
+def early_warnings(ward_code: str | None = None, user: User = Depends(current_user)):
+    """Latest AI early warnings (last 3 days); merchants usually ask for their own ward."""
+    from ..services import early_warning
+    return {"items": early_warning.latest(ward_code), "simulated": False}
+
+
+@router.get("/v1/tts")
+def tts(text: str, lang: str = "hi", user: User = Depends(current_user)):
+    """Server-side neural speech (MP3) so announcements work on browsers without a Hindi voice."""
+    from fastapi.responses import FileResponse
+    from ..services import tts as tts_svc
+    if not text.strip():
+        raise ApiError(400, "bad_request", "text is required")
+    try:
+        path = tts_svc.synth(text, lang)
+    except Exception as e:  # noqa: BLE001
+        raise ApiError(502, "upstream_unavailable", f"speech synthesis failed: {str(e)[:120]}") from e
+    return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.get("/v1/public/models")
 def public_models():
     """The three ML models (published on Hugging Face) and their held-out metrics."""

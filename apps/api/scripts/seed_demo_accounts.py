@@ -1,6 +1,6 @@
 """Create the email/password demo accounts and give them realistic (simulated) data.
 
-Usage (from apps/api):  python scripts/seed_demo_accounts.py '<password>'
+Usage (from apps/api):  python scripts/seed_demo_accounts.py '<password>' [only@these.emails ...]
 
 Only demo merchants (is_demo = true) are touched, so real Google-login users and their data are unaffected.
 Idempotent: re-running resets the passwords and tops up the data.
@@ -24,7 +24,9 @@ ACCOUNTS = [
     {"email": "merchant@example.com", "name": "Sunita Patil (demo)", "role": "merchant", "kind": "covered"},
     {"email": "newshop@example.com", "name": "Ravi Yadav (demo)", "role": "merchant", "kind": "uncovered"},
     {"email": "ops@example.com", "name": "Kavach Ops (demo)", "role": "ops", "kind": None},
+    {"email": "insurer@example.com", "name": "Partner Insurer (demo)", "role": "insurer", "kind": None},
 ]
+ONLY = [a for a in sys.argv[2:] if "@" in a]  # optional: seed just these emails, e.g. insurer@example.com
 H = {"apikey": settings.supabase_service_role_key, "Authorization": f"Bearer {settings.supabase_service_role_key}"}
 AUTH = settings.supabase_url.rstrip("/") + "/auth/v1/admin/users"
 db = get_db()
@@ -72,6 +74,8 @@ def pick_merchant(kind: str, uid: str) -> dict:
 
 
 for a in ACCOUNTS:
+    if ONLY and a["email"] not in ONLY:
+        continue
     uid = upsert_user(a)
     mid = None
     if a["role"] == "merchant":

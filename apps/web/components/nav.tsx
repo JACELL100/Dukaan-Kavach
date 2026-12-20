@@ -52,7 +52,7 @@ export function DevRoleSwitcher() {
   return (
     <div className="flex items-center gap-1 rounded-full border border-dashed border-warning/60 p-0.5 text-[12px]" title="Dev auth (X-Dev-User)">
       <span className="px-1.5 font-medium text-warning">DEV</span>
-      {(["merchant", "ops"] as Role[]).map((r) => (
+      {(["merchant", "ops", "insurer"] as Role[]).map((r) => (
         <button
           key={r}
           onClick={() => setDevUser(role === r ? null : r)}
@@ -104,6 +104,7 @@ export function SiteNav() {
           <Link href="/soundbox" className="hidden h-8 items-center rounded-full px-3 text-[13px] text-fg-2 hover:text-fg md:flex">{t("soundbox")}</Link>
           <Link href="/m" className="hidden h-8 items-center rounded-full px-3 text-[13px] text-fg-2 hover:text-fg md:flex">{t("merchant")}</Link>
           <Link href="/ops" className="hidden h-8 items-center rounded-full px-3 text-[13px] text-fg-2 hover:text-fg md:flex">{t("ops")}</Link>
+          <Link href="/insurer" className="hidden h-8 items-center rounded-full px-3 text-[13px] text-fg-2 hover:text-fg md:flex">Insurer</Link>
           <div className="hidden lg:block"><DevRoleSwitcher /></div>
           <ThemeToggle />
           <AuthButton />

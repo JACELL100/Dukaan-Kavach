@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, Header, Query
 
 from ..db import get_db
 from ..deps import ApiError, check_cron
-from ..services import (anti_gaming, chain, event_agent, forecaster, idempotency, ingest_weather, insurance,
+from ..services import (anti_gaming, chain, early_warning, event_agent, forecaster, idempotency, ingest_weather, insurance,
                         simulator, trigger_engine)
 
 router = APIRouter(prefix="/jobs", dependencies=[Depends(check_cron)])
@@ -43,6 +43,11 @@ def weather_request_job():
 def ingest_weather_job(body: dict | None = Body(None), idempotency_key: str | None = Header(None)):
     forecasts = body.get("forecasts") if isinstance(body, dict) else None
     return _run("ingest-weather", lambda: ingest_weather.ingest(forecasts), idempotency_key)
+
+
+@router.post("/early-warning")
+def early_warning_job(idempotency_key: str | None = Header(None)):
+    return _run("early-warning", lambda: {k: v for k, v in early_warning.run().items() if k != "scored"}, idempotency_key)
 
 
 @router.post("/ingest-news")

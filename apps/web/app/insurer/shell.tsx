@@ -1,0 +1,33 @@
+"use client";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { RoleGate } from "@/components/gate";
+import { AuthButton, DevRoleSwitcher, Footer, GlassBar, LocaleSwitcher } from "@/components/nav";
+import { ThemeToggle } from "@/components/theme";
+import { Wordmark } from "@/components/logo";
+import { Skeleton } from "@/components/ui";
+
+/** Read-only console for the partner insurer: portfolio, exposure, reserves, scenarios. */
+export function InsurerShell({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <GlassBar>
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-5">
+          <Link href="/" className="flex shrink-0 items-center gap-2 text-[17px]">
+            <Wordmark /> <span className="hidden text-fg-2 sm:inline">· Insurer</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block"><DevRoleSwitcher /></div>
+            <div className="hidden sm:block"><LocaleSwitcher /></div>
+            <ThemeToggle />
+            <AuthButton />
+          </div>
+        </div>
+      </GlassBar>
+      <main id="main" className="mx-auto min-h-[70vh] max-w-7xl px-5 py-10">
+        <RoleGate role="insurer" fallback={<Skeleton className="h-96 rounded-[24px]" />}>{() => children}</RoleGate>
+      </main>
+      <Footer />
+    </>
+  );
+}

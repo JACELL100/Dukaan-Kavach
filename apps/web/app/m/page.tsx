@@ -11,6 +11,7 @@ import { CountUp, FadeIn } from "@/components/motion";
 import { PulseChart } from "@/components/charts";
 import { cn } from "@/components/cn";
 import { useMe } from "./shell";
+import { EarlyWarningCard } from "@/components/early-warning";
 
 export default function MerchantHome() {
   const me = useMe();
@@ -50,6 +51,7 @@ export default function MerchantHome() {
         {waiting && <p className="mt-3 text-[13px] text-fg-2">{t("waitingUntil", { date: istDate(policy!.waiting_until) })}</p>}
       </Card>
 
+      <EarlyWarningCard ward={m.ward_code} />
       <ShopPulse merchantId={m.id} />
       <LatestPayout merchantId={m.id} />
       <WeatherStrip state={weather} />

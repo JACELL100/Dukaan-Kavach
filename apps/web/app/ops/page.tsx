@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
 import { useApi } from "@/lib/api";
+import { EarlyWarningPanel } from "@/components/early-warning";
 import { useTableChanges } from "@/lib/realtime";
 import { rupees, num, pct, istDate } from "@/lib/format";
 import type { Kpis, OpsMap } from "@/lib/types";
@@ -66,6 +67,7 @@ export default function OpsOverview() {
         </Card>
       </div>
 
+      <EarlyWarningPanel />
       {map.data && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {map.data.features.map(({ properties: w }) => (

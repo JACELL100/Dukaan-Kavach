@@ -16,7 +16,7 @@ export function SignInPanel({ role }: { role: Role }) {
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center gap-4 px-6 py-16 text-center">
       <ShieldGlyph className="size-12" />
-      <h2 className="text-[28px] font-semibold tracking-tight">{t(role === "ops" ? "opsTitle" : "merchantTitle")}</h2>
+      <h2 className="text-[28px] font-semibold tracking-tight">{role === "insurer" ? "Insurer console" : t(role === "ops" ? "opsTitle" : "merchantTitle")}</h2>
       <p className="text-[15px] text-fg-2">{t("body")}</p>
       {supabaseConfigured && <AuthForm next={path} />}
       {env.devAuth && (
@@ -47,7 +47,7 @@ export function RoleGate({ role, children, fallback, allowOps }: { role: Role; c
   if (!ready) return <>{fallback ?? <Skeleton className="m-6 h-40" />}</>;
   if (!signedIn) return <SignInPanel role={role} />;
   if (error || !me) return <ErrorState error={error ?? undefined} onRetry={reload} />;
-  if (me.user.role !== role && !(role === "merchant" && me.user.role === "ops" && (me.merchant || allowOps)))
+  if (me.user.role !== role && !(role === "merchant" && me.user.role === "ops" && (me.merchant || allowOps)) && !(role === "insurer" && me.user.role === "ops"))
     return (
       <div className="mx-auto max-w-sm px-6 py-16 text-center">
         <h2 className="text-[22px] font-semibold tracking-tight">{t("wrongRole")}</h2>
