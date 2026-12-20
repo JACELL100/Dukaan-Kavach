@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import logging
+import threading
 from typing import Any
 
 import httpx
@@ -73,6 +74,12 @@ def send_message(text: str, chat_id: str | None = None, *, parse_mode: str = "HT
         return {"ok": False, "error": str(e)[:200]}
 
 
+def _post_async(text: str, chat_id: str) -> dict:
+    """Notifications run in a daemon thread so a slow Telegram API never delays a policy, payout or replay."""
+    threading.Thread(target=send_message, args=(text, chat_id), daemon=True).start()
+    return {"ok": True, "queued": True, "chat_id": chat_id}
+
+
 def notify_policy_purchased(policy: dict, merchant: dict | None = None) -> dict:
     chat = _merchant_chat()
     if not settings.telegram_enabled or not chat:
@@ -89,7 +96,7 @@ def notify_policy_purchased(policy: dict, merchant: dict | None = None) -> dict:
         f"EMI First Shield: <b>{'ON' if policy.get('emi_first') else 'OFF'}</b>\n"
         f"Policy ID: <code>{_esc(str(policy.get('id') or '')[:8])}</code>"
     )
-    return send_message(text, chat)
+    return _post_async(text, chat)
 
 
 def notify_trigger_fired(trigger: dict, ward_name: str, n_payouts: int = 0, replay: bool = False) -> dict:
@@ -109,7 +116,7 @@ def notify_trigger_fired(trigger: dict, ward_name: str, n_payouts: int = 0, repl
         f"Payouts Created: <b>{n_payouts}</b>\n"
         f"Trigger ID: <code>{_esc(str(trigger.get('id') or '')[:8])}</code>"
     )
-    return send_message(text, chat)
+    return _post_async(text, chat)
 
 
 def notify_payout(payout: dict, merchant_name: str | None = None, trigger: dict | None = None) -> dict:
@@ -133,7 +140,7 @@ def notify_payout(payout: dict, merchant_name: str | None = None, trigger: dict 
         f"Net to Merchant: <b>{_rs(payout.get('net_to_merchant_paise'))}</b>\n"
         f"Payout ID: <code>{_esc(str(payout.get('id') or '')[:8])}</code>"
     )
-    return send_message(text, chat)
+    return _post_async(text, chat)
 
 
 def notify_event_alert(event: dict) -> dict:
@@ -150,7 +157,7 @@ def notify_event_alert(event: dict) -> dict:
         f"Confidence: <b>{_esc(event.get('confidence'))}</b> | Source: <code>{_esc(event.get('source'))}</code>\n"
         f"{title}"
     )
-    return send_message(text, chat)
+    return _post_async(text, chat)
 
 
 def notify_test(chat_id: str | None = None, message: str | None = None) -> dict:
