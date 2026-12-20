@@ -112,17 +112,17 @@ class Shot:
         if isinstance(sel_or_xy, tuple):
             x, y = sel_or_xy
         else:
-            b = await p.locator(sel_or_xy).first.bounding_box()
+            b = await p.locator(sel_or_xy).first.bounding_box(timeout=5000)
             if not b:
                 return
             x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
         await p.evaluate("([x,y,s]) => window.__zoom(x,y,s)", [x, y, s])
 
     async def scroll_to(self, sel, offset=120, ms=1600):
-        await self.page.evaluate("""([sel,off,ms]) => new Promise(r => { const el = document.evaluate(sel, document, null, 9, null).singleNodeValue
-          || document.querySelector(sel); if (!el) return r(); const y0 = scrollY, y1 = el.getBoundingClientRect().top + scrollY - off, t0 = performance.now();
+        await self.page.evaluate("""([sel,off,ms]) => new Promise(r => { let el = null; try { el = document.evaluate(sel, document, null, 9, null).singleNodeValue; } catch (e) {}
+          el = el || (() => { try { return document.querySelector(sel); } catch (e) { return null; } })(); if (!el) return r(); const y0 = scrollY, y1 = el.getBoundingClientRect().top + scrollY - off, t0 = performance.now();
           const f = n => { const k = Math.min(1, (n - t0) / ms), e = k < .5 ? 4*k*k*k : 1 - Math.pow(-2*k+2, 3)/2; scrollTo(0, y0 + (y1 - y0) * e); k < 1 ? requestAnimationFrame(f) : r(); };
-          requestAnimationFrame(f); setTimeout(r, ms + 2000); })""", [sel, offset, ms])
+          requestAnimationFrame(f); setTimeout(r, ms + 2000); })""", [sel.replace("xpath=", ""), offset, ms])
 
     async def click(self, loc, pause=0.35):
         await loc.scroll_into_view_if_needed()
@@ -191,11 +191,16 @@ async def screen_onboard(sh: Shot):
     await sh.at(0.66)
     for i in range(await p.locator("input[type=checkbox]").count()):
         cb = p.locator("input[type=checkbox]").nth(i)
+        await safe(cb.scroll_into_view_if_needed(), "cb")
+        bb = await cb.bounding_box()
+        if bb:
+            await p.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, steps=20)
         if not await cb.is_checked():
-            await safe(sh.click(cb), "check")
-            if not await cb.is_checked():
-                await cb.evaluate("e => e.click()")
+            await safe(cb.check(force=True), "check")
+        if not await cb.is_checked():
+            await cb.evaluate("e => e.click()")
     await sh.at(0.76)
+    await safe(p.wait_for_function("() => [...document.querySelectorAll('button')].some(b => /Accept and protect/i.test(b.textContent) && !b.disabled)", timeout=10000), "enabled")
     await safe(sh.click(p.get_by_role("button", name=re.compile("Accept and protect", re.I))), "accept")
     await safe(p.get_by_text(re.compile("You're protected", re.I)).wait_for(timeout=20000), "done")
     await sh.cap("Protected", "Policy hashed and recorded on Solana")
@@ -238,8 +243,7 @@ async def screen_ops(sh: Shot):
     await sh.at(0.14); await sh.zoom(None, 1)
     await safe(sh.scroll_to(txt("Live events"), 140, 1500), "map")
     await sh.cap("Ward risk map", "Live events pulse on the wards")
-    path = p.locator("svg path").nth(4)
-    await safe(sh.click(path, 0.2), "hover ward")
+    await p.mouse.move(640, 520, steps=30); await p.wait_for_timeout(600); await p.mouse.move(700, 600, steps=25)
     await sh.at(0.22); await safe(sh.zoom((620, 480), 1.35), "zoom map")
     await sh.at(0.3); await sh.zoom(None, 1)
     await sh.go("/ops/replay", 3000)
@@ -263,7 +267,12 @@ async def screen_soundbox(sh: Shot):
     p = sh.page
     await sh.go("/soundbox", 9000); sh.start()
     await sh.cap("The Soundbox, in 3D", "Drag to rotate · scroll to zoom")
-    c = await p.locator("canvas").first.bounding_box()
+    c = None
+    try:
+        await p.locator("canvas").first.wait_for(timeout=30000)
+        c = await p.locator("canvas").first.bounding_box()
+    except Exception as e:  # noqa: BLE001
+        print("[soundbox] no canvas:", str(e)[:100])
     if c:
         cx, cy = c["x"] + c["width"] / 2, c["y"] + c["height"] / 2
         await p.mouse.move(cx, cy, steps=20); await p.mouse.down()
@@ -326,15 +335,22 @@ async def main():
     async with async_playwright() as pw:
         b = await pw.chromium.launch(args=LAUNCH)
         if S["kind"] == "motion":
-            ctx = await b.new_context(viewport={"width": 1920, "height": 1080}, record_video_dir=str(OUT / f"v_{SEG}"), record_video_size={"width": 1920, "height": 1080})
-            c0 = time.monotonic(); page = await ctx.new_page()
+            # frame-by-frame: seek the GSAP timeline to each frame and screenshot it -> perfectly smooth 30 fps
+            ctx = await b.new_context(viewport={"width": 1920, "height": 1080})
+            page = await ctx.new_page()
             await page.goto((HERE / "motion.html").resolve().as_uri() + f"?scene={SEG}&dur={D + 0.9:.2f}")
             await page.wait_for_function("window.__ready === true", timeout=60000)
-            await page.wait_for_timeout(600)
-            mark = time.monotonic() - c0
-            await page.evaluate("window.__start()")
-            await page.wait_for_timeout(int((D + 1.1) * 1000))
-            end = time.monotonic() - c0
+            await page.wait_for_timeout(800)
+            frames = int((D + 1.3) * 30)
+            silent = OUT / f"{SEG}_frames.mp4"
+            ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-",
+                                   "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", str(silent)], stdin=subprocess.PIPE)
+            for f in range(frames):
+                await page.evaluate("t => window.__seek(t)", f / 30)
+                ff.stdin.write(await page.screenshot(type="jpeg", quality=92))
+            ff.stdin.close(); ff.wait()
+            await ctx.close(); await b.close()
+            vp, mark, end = str(silent), 0.0, frames / 30
         else:
             if SEG == "onboard" and os.environ.get("DATABASE_URL"):
                 reset_onboarding_shop()
@@ -345,7 +361,7 @@ async def main():
             await ctx.add_init_script("try{localStorage.setItem('dk-theme','dark');localStorage.setItem('dk-mview','desktop')}catch(e){}")
             await ctx.add_init_script(HUD)
             c0 = time.monotonic(); page = await ctx.new_page()
-            page.set_default_timeout(25000)
+            page.set_default_timeout(7000)
             sh = Shot(page, D + 0.6)
             sh.hindi_at = None
             await globals()[f"screen_{SEG}"](sh)
@@ -355,8 +371,9 @@ async def main():
                 hp = OUT / f"{SEG}_hi.mp3"
                 await tts("डुकान कवच: बारिश से हुए नुकसान के लिए पैसे आपके खाते में भेजे गए हैं। आज की ई एम आई भी भर दी गई है।", hp, "hi-IN-SwaraNeural", "+0%")
                 extras.append((hp, sh.hindi_at + 0.6, 1.0))
-        vp = await page.video.path()
-        await ctx.close(); await b.close()
+        if S["kind"] != "motion":
+            vp = await page.video.path()
+            await ctx.close(); await b.close()
     length = max(end - mark, D + 0.8)
     inputs = ["-ss", f"{mark:.2f}", "-i", vp, "-i", str(narr)]
     fc = [f"[1:a]adelay=350|350,apad[n]"]
