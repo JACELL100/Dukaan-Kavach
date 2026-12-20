@@ -218,10 +218,9 @@ document.fonts.ready.then(() => {
   const tl = gsap.timeline({ paused: true });
   SCENES[SCENE](tl);
   tl.to(S, { opacity: 0, duration: 0.45 }, Math.max(tl.duration(), 1));   // fade out at the end
-  tl.duration(DUR);                                                         // stretch to the narration
   // Deterministic, frame-by-frame rendering: the recorder seeks to each frame time and screenshots it.
   window.__seek = (t) => {
-    tl.seek(Math.min(t, DUR), false);
+    tl.progress(Math.min(1, t / DUR), false);   // seek by progress: tl.duration(DUR) only changes playback speed
     for (const d of DROPS) d.el.style.transform = `translateY(${((t + d.off) * d.speed) % 1420}px)`;
   };
   window.__seek(0);

@@ -31,7 +31,7 @@ inputs += ["-f", "lavfi", "-i", pad]
 fc, v, a, off = [], "[0:v]", "[0:a]", 0.0
 for i in range(1, len(segs)):
     off += ds[i - 1] - X
-    trans = "fadeblack" if i in (3, 9) else "fade"
+    trans = "fade"
     fc.append(f"{v}[{i}:v]xfade=transition={trans}:duration={X}:offset={off:.3f}[v{i}]")
     fc.append(f"{a}[{i}:a]acrossfade=d={X}[a{i}]")
     v, a = f"[v{i}]", f"[a{i}]"
