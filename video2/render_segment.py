@@ -197,16 +197,12 @@ async def screen_onboard(sh: Shot):
     await safe(sh.click(p.get_by_role("button", name=re.compile("^Continue", re.I))), "continue")
     await sh.cap("Step 3 · One tap", "EMI first · DPDP consent")
     await sh.at(0.66)
-    for i in range(await p.locator("input[type=checkbox]").count()):
-        cb = p.locator("input[type=checkbox]").nth(i)
-        await safe(cb.scroll_into_view_if_needed(), "cb")
-        bb = await cb.bounding_box()
-        if bb:
-            await p.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2, steps=20)
-        if not await cb.is_checked():
-            await safe(cb.check(force=True), "check")
-        if not await cb.is_checked():
-            await cb.evaluate("e => e.click()")
+    consent = p.get_by_text(re.compile("I agree to share", re.I))
+    for _ in range(3):  # click the label once, verify (React-controlled checkbox)
+        if await p.locator("input[type=checkbox]").nth(1).is_checked():
+            break
+        await safe(sh.click(consent), "consent")
+        await p.wait_for_timeout(700)
     await sh.at(0.76)
     await safe(p.wait_for_function("() => [...document.querySelectorAll('button')].some(b => /Accept and protect/i.test(b.textContent) && !b.disabled)", timeout=10000), "enabled")
     await safe(sh.click(p.get_by_role("button", name=re.compile("Accept and protect", re.I))), "accept")
@@ -316,16 +312,26 @@ ACCOUNT = {"merchant": "merchant@example.com", "proof": "merchant@example.com", 
 
 
 async def login_state(b, email: str) -> dict:
-    c = await b.new_context(viewport={"width": 1920, "height": 1080})
-    p = await c.new_page()
-    await p.goto(BASE + "/login", wait_until="domcontentloaded")
-    await p.fill("input[type=email]", email)
-    await p.fill("input[type=password]", PW)
-    await p.get_by_role("button", name=re.compile("Sign in with email")).click()
-    await p.wait_for_timeout(6000)
-    st = await c.storage_state()
-    await c.close()
-    return st
+    """Sign in once in an unrecorded browser and hand the session to the recording context."""
+    for attempt in range(3):
+        c = await b.new_context(viewport={"width": 1920, "height": 1080})
+        p = await c.new_page()
+        await p.goto(BASE + "/login", wait_until="networkidle", timeout=60000)
+        await p.wait_for_timeout(2500)  # let React hydrate, or the controlled inputs drop what we type
+        await p.locator("input[type=email]").click(); await p.keyboard.type(email, delay=20)
+        await p.locator("input[type=password]").click(); await p.keyboard.type(PW, delay=20)
+        await p.get_by_role("button", name=re.compile("Sign in with email")).click()
+        try:
+            await p.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+            await p.wait_for_timeout(2500)
+            st = await c.storage_state()
+            await c.close()
+            print(f"[{SEG}] signed in as {email}")
+            return st
+        except Exception as e:  # noqa: BLE001
+            print(f"[{SEG}] login attempt {attempt + 1} failed: {str(e)[:100]}")
+            await c.close()
+    raise SystemExit(f"could not sign in as {email}")
 
 
 def reset_onboarding_shop():
