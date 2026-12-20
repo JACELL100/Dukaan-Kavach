@@ -54,6 +54,15 @@ jobs:
         run: python video2/render_segment.py "${{ matrix.seg }}"
       - name: Store section clip
         run: gh release upload "$REL" "video2/out/seg_${{ matrix.seg }}.mp4" --clobber
+      - name: Review images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ matrix.seg }}
+          path: |
+            video2/out/sheet_*.jpg
+            video2/out/dbg_*.jpg
+          if-no-files-found: ignore
 
   assemble:
     needs: [plan, render]

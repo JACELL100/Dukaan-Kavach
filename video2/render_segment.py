@@ -141,11 +141,19 @@ def txt(t):
     return f"xpath=//*[contains(normalize-space(text()), {json.dumps(t)})]"
 
 
+PAGE = {}
+
+
 async def safe(coro, label=""):
     try:
         await coro
     except Exception as e:  # noqa: BLE001 - a missed flourish should never kill the take
         print(f"[{SEG}] step '{label}' skipped: {str(e)[:140]}")
+        if PAGE.get("p"):
+            try:
+                await PAGE["p"].screenshot(path=str(OUT / f"dbg_{SEG}_{label.replace(' ', '_')}.jpg"), type="jpeg", quality=60)
+            except Exception:  # noqa: BLE001
+                pass
 
 
 # ------------------------------------------------------------------ screen sections
@@ -362,6 +370,7 @@ async def main():
             await ctx.add_init_script(HUD)
             c0 = time.monotonic(); page = await ctx.new_page()
             page.set_default_timeout(7000)
+            PAGE["p"] = page
             sh = Shot(page, D + 0.6)
             sh.hindi_at = None
             await globals()[f"screen_{SEG}"](sh)
@@ -390,6 +399,9 @@ async def main():
                            "-t", f"{length:.2f}", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                            "-ar", "48000", "-movflags", "+faststart", str(out)])
     print(f"{SEG}: narration {D:.1f}s -> clip {dur(out):.1f}s  {out}")
+    # contact sheet for review (one frame every ~1/16 of the clip)
+    n = dur(out)
+    subprocess.call(["ffmpeg", "-loglevel", "error", "-y", "-i", str(out), "-vf", f"fps={16 / n:.4f},scale=480:-1,tile=4x4", "-frames:v", "1", str(OUT / f"sheet_{SEG}.jpg")])
 
 
 asyncio.run(main())
