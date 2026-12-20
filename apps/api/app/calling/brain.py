@@ -160,7 +160,7 @@ class Brain:
             "never ask for OTP, PIN, card, UPI or bank details and never ask for money; you cannot change, start or "
             "speed up a payout (it is calculated automatically from the official weather reading and the area's "
             "sales loss: amount = min(daily cover, normal-day sales x area loss); EMI is paid first); if asked why "
-            "the amount is what it is, explain with the facts; if they want a person, choose 'callback', say the team will call back and end; after answering a "
+            "the amount is what it is, explain with the facts; if the caller's words are unclear or garbled (phone noise), politely ask them to repeat once and do NOT choose 'callback'; choose 'callback' only when they clearly ask for a person, then say the team will call back and end; after answering a "
             "question, ask if there is anything else (do not end); end only when they say bye/no more questions or the "
             "purpose's decision is recorded.\n"
             'Reply ONLY with JSON: {"say": "<what to speak>", "choice": <one allowed choice or null>, '
