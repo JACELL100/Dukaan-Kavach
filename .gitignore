@@ -18,3 +18,5 @@ ml/data/
 *.log
 video/out/
 video2/out/
+calling/openline/
+calling/recordings/

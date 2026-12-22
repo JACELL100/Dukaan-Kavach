@@ -144,6 +144,7 @@ class Brain:
         self.note: str | None = None
         self.action_log: list[str] = []
         self.prefetched: dict = {}
+        self.reasks = 0  # consecutive "please repeat" replies; capped at 1 so the call never loops on noise
 
     # ---------------------------------------------------------------- prompt
     def system_prompt(self) -> str:
@@ -155,16 +156,27 @@ class Brain:
             "income-loss cover: when official rain/heat thresholds are crossed in the ward, it pays automatically the "
             "same day and pays the loan EMI first. Nobody files a claim.\n"
             f"Call purpose: {self.call.purpose}. Allowed outcome choices: {CHOICES.get(self.call.purpose, ['ok'])}.\n"
-            f"Facts you may use (do not invent others): {facts}\n"
+            f"Facts you may use (do not invent others, e.g. never say 'today' or a time unless it is in the facts; keep "
+            "amounts exact: the total, the EMI part and the part to the account are different numbers): {facts}\n"
             "Rules: speak only " + lang + "; at most 2 short sentences per reply, phone style, no lists or markdown; "
             "never ask for OTP, PIN, card, UPI or bank details and never ask for money; you cannot change, start or "
             "speed up a payout (it is calculated automatically from the official weather reading and the area's "
             "sales loss: amount = min(daily cover, normal-day sales x area loss); EMI is paid first); if asked why "
-            "the amount is what it is, explain with the facts; if the caller's words are unclear or garbled (phone noise), politely ask them to repeat once and do NOT choose 'callback'; choose 'callback' only when they clearly ask for a person, then say the team will call back and end; after answering a "
+            "the amount is what it is, explain with the facts; choose 'callback' only when they clearly ask for a person, "
+            "then say the team will call back and end; after answering a "
             "question, ask if there is anything else (do not end); end only when they say bye/no more questions or the "
             "purpose's decision is recorded.\n"
-            'Reply ONLY with JSON: {"say": "<what to speak>", "choice": <one allowed choice or null>, '
-            '"note": <short note or null>, "end": <true to hang up after speaking>}'
+            "Hearing: the caller's words come from automatic speech recognition of a noisy phone line, so they are "
+            "often misspelled or half-heard (e.g. 'पिसे जप लोगो' = 'पैसे कब लोगे/आएँगे' = when will the money come; "
+            "'किस्ती'/'इस्त' = किस्त/EMI; 'काता' = खाता/account; 'कितना आया' = how much came). Read them by how they "
+            "SOUND, in Hindi, English or Hinglish, and work out the most likely meaning from the call purpose. If any "
+            "meaning is plausible, answer it directly (you may start with 'अगर आप ... पूछ रहे हैं' / 'If you are asking "
+            "about ...'). Only if nothing at all can be guessed, ask them to repeat (set \"unclear\": true).\n"
+            + ("You ALREADY asked them to repeat: do NOT ask again. Give the most useful short answer for this call "
+               "(the key amount/date/decision in one sentence) and ask if there is anything else.\n" if self.reasks else "")
+            + 'Reply ONLY with JSON: {"say": "<what to speak>", "choice": <one allowed choice or null>, '
+            '"note": <short note or null>, "unclear": <true only if you are asking them to repeat>, '
+            '"end": <true to hang up after speaking>}'
         )
 
     # ---------------------------------------------------------------- turns
@@ -213,8 +225,29 @@ class Brain:
         say = re.sub(r"[*_#`]", "", str(data.get("say") or "")).strip()
         if not say:
             return None
+        unclear = bool(data.get("unclear"))
+        if unclear and self.reasks:
+            say = self.gist()  # never "please repeat" twice in a row
+            unclear = False
+        self.reasks = self.reasks + 1 if unclear else 0
         await self._record(data.get("choice"), data.get("note"))
         return Reply(say, end=bool(data.get("end")), provider=f"{p.name}:{p.model.split('/')[-1]}")
+
+    def gist(self) -> str:
+        """The call's key point in one line, used instead of a second 'please repeat'."""
+        L, p = self.lang, self.call.purpose
+        if p in REASK:
+            return REASK[p][1 if L == "en" else 0]
+        c = self.call.context or {}
+        if p == "payout" and c.get("amount_paise"):
+            emi = int(c.get("emi_paise") or 0)
+            hi = f"आवाज़ साफ़ नहीं आई। संक्षेप में: {rs(c.get('amount_paise'))} आए" + (
+                f", {rs(emi)} ईएमआई में और {rs(c.get('net_paise'))} आपके खाते में" if emi else ", आपके खाते में") + "। और कुछ पूछना है?"
+            en = f"The line is not clear. In short: {rs(c.get('amount_paise'))} came" + (
+                f", {rs(emi)} to your EMI and {rs(c.get('net_paise'))} to your account" if emi else " to your account") + ". Anything else?"
+            return _t(L, hi, en)
+        return _t(L, "आवाज़ साफ़ नहीं आई। पूरी जानकारी दुकान कवच ऐप में है। और कुछ पूछना है?",
+                  "The line is not clear. All the details are in the Dukaan Kavach app. Anything else?")
 
     async def rule_respond(self, text: str) -> Reply:
         """No network: finish every purpose with keywords."""

@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     call_max_seconds: int = 300
     call_queue_ttl_minutes: int = 60
     call_require_audio: bool = True
+    call_save_audio: bool = True  # caller utterances as WAV under calling/recordings/ (git-ignored), for debugging STT
     call_hours_start: int = 9
     call_hours_end: int = 20
     demo_call_number: str = ""  # default destination for chat-initiated calls (set in .env, never committed)

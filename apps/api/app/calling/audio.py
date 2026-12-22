@@ -34,6 +34,22 @@ FRAME_BYTES = SAMPLE_RATE * 2 * FRAME_MS // 1000  # 640
 BYTES_PER_SECOND = SAMPLE_RATE * 2  # 32000
 
 
+def normalize(pcm: bytes, target_peak: int = 22000, max_gain: float = 8.0) -> tuple[bytes, int, float]:
+    """Boost quiet phone audio before STT (SIM-call capture is often far below full scale).
+    Returns (pcm, original peak, gain applied)."""
+    a = array.array("h", pcm[: len(pcm) // 2 * 2])
+    if not a:
+        return pcm, 0, 1.0
+    peak = max(abs(min(a)), max(a))
+    if peak < 200:
+        return pcm, peak, 1.0  # silence: boosting would only amplify hiss
+    g = min(max_gain, target_peak / peak)
+    if g <= 1.05:
+        return pcm, peak, 1.0
+    out = array.array("h", (max(-32768, min(32767, int(x * g))) for x in a))
+    return out.tobytes(), peak, g
+
+
 def pcm_seconds(n_bytes: int) -> float:
     return n_bytes / BYTES_PER_SECOND
 
@@ -72,7 +88,7 @@ class Endpointer:
     """
 
     def __init__(self, *, aggressiveness: int = 2, start_ms: int = 240, min_speech_ms: int = 250,
-                 end_silence_ms: int = 700, max_ms: int = 15000, energy_floor: float = 120.0, vad=None):
+                 end_silence_ms: int = 850, max_ms: int = 15000, energy_floor: float = 120.0, vad=None):
         if vad is None:
             vad = webrtcvad.Vad(aggressiveness)
         self.vad = vad
@@ -245,7 +261,9 @@ def stt_client():
     return groq()
 
 
-STT_PROMPT_HI = "मोहल्ला, पेटीएम, पूल, केस, ऑर्डर, रिफ़ंड, इंतज़ार।"
+# vocabulary hint for Whisper: words a Kavach caller actually says (Whisper leans toward prompt words, so
+# keep this to the call's own domain)
+STT_PROMPT_HI = "पैसे, ईएमआई, किस्त, लोन, खाता, बारिश, गर्मी, दुकान कवच, पेटीएम, प्रीमियम, कवर।"
 
 
 def _parse_stt(r, speech_ms: int) -> str:
@@ -272,6 +290,9 @@ async def transcribe(pcm: bytes, lang: str = "hi", speech_ms: int = 1000, hedge_
     c = stt_client()
     if c is None:
         return ""
+    pcm, peak, gain = normalize(pcm)
+    if gain > 1.0:
+        log.info("STT input peak %d, boosted x%.1f", peak, gain)
     wav = to_wav(pcm)
     kw = {"model": settings.call_stt_model, "language": lang if lang in ("hi", "en") else "hi",
           "response_format": "verbose_json", "temperature": 0}

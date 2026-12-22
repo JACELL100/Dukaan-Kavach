@@ -18,12 +18,14 @@ import json
 import logging
 import time
 import uuid
+from pathlib import Path
 
 from ..config import settings
 from .store import FINAL, utcnow
 from . import audio, clients, store
 from .brain import ARE_YOU_THERE, NO_RESPONSE_BYE, REASK, TIME_UP_BYE, Brain, likely_lines, summarize
 
+RECORDINGS = Path(__file__).resolve().parents[4] / "calling" / "recordings"
 log = logging.getLogger("kavach.calling.agent")
 
 GREETINGS = {"हेलो", "हैलो", "हलो", "हेल्लो", "hello", "hallo", "हां जी", "हाँ जी", "जी", "जी हां", "जी हाँ", "हां",
@@ -261,8 +263,25 @@ class CallSession:
                 fut = asyncio.create_task(self._transcribe(ev.pcm, ev.speech_ms, t))
                 self.utt_q.put_nowait(fut)
 
+    def _save_utterance(self, pcm: bytes, speech_ms: int) -> None:
+        """Keep the caller's audio so a bad transcript can be checked against what was actually said."""
+        if not settings.call_save_audio or not self.call_id:
+            return
+        try:
+            self.utt_n = getattr(self, "utt_n", 0) + 1
+            d = RECORDINGS / str(self.call_id)
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"{self.utt_n:02d}_{speech_ms}ms.wav").write_bytes(audio.to_wav(pcm))
+            import array
+            a = array.array("h", pcm[: len(pcm) // 2 * 2])
+            peak = max((abs(x) for x in a), default=0)
+            log.info("utterance %d: %d ms speech, peak %d, rms %.0f", self.utt_n, speech_ms, peak, audio.rms(pcm))
+        except Exception as e:  # noqa: BLE001
+            log.info("could not save utterance audio: %s", e)
+
     async def _transcribe(self, pcm: bytes, speech_ms: int, endpoint_t: float) -> tuple[str, float, int]:
         t0 = time.perf_counter()
+        self._save_utterance(pcm, speech_ms)
         try:
             text = await self.stt(pcm, self.lang, speech_ms)
         except Exception as e:  # noqa: BLE001
