@@ -21,3 +21,5 @@ video2/out/
 calling/openline/
 calling/recordings/
 calling/logs/
+apps/api/.node/
+apps/api/.openline/

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from ..config import settings
 from ..db import get_db
 from ..deps import ApiError, User, current_user, not_found, require_insurer, require_ops
 from ..services import calls as svc
@@ -139,6 +140,22 @@ def get_call(call_id: str, user: User = Depends(reader)):
     if user.role != "ops" and c.get("to_number"):
         c["to_number"] = c["to_number"][:3] + "•••••" + c["to_number"][-2:]
     return {**c, "turns": turns}
+
+
+@router.post("/v1/calls/pairing")
+def pairing(user: User = Depends(actor)):
+    """One-time QR for the OpenLine app on the calling phone (needed once; the pairing survives redeploys)."""
+    import httpx
+
+    try:
+        r = httpx.post(f"{settings.openline_url}/v1/pairing", json={}, timeout=10,
+                       headers={"Authorization": f"Bearer {settings.openline_api_key}"})
+    except httpx.HTTPError:
+        raise ApiError(503, "gateway_down", "The calling gateway is not running yet. Try again in a minute.")
+    if r.status_code >= 300:
+        raise ApiError(502, "gateway_error", f"Gateway refused pairing ({r.status_code}).")
+    d = r.json()
+    return {"qr_svg": d.get("qrSvg"), "expires_at": d.get("expiresAt"), "public_url": d.get("publicUrl")}
 
 
 @router.post("/v1/calls/{call_id}/hangup")

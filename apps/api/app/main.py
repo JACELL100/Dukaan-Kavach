@@ -107,3 +107,18 @@ def health():
 
 for r in (merchant.router, ops.router, insurer.router, calls.router, proof.router, assistant.router, jobs.router):
     app.include_router(r)
+
+if settings.call_embedded:
+    # the calling line (OpenLine gateway + voice agent + call worker) lives in this process on Render
+    from .calling import embedded
+    from .routers import openline_proxy
+
+    app.include_router(openline_proxy.router)
+
+    @app.on_event("startup")
+    async def start_calling_line() -> None:
+        await embedded.start()
+
+    @app.on_event("shutdown")
+    async def stop_calling_line() -> None:
+        await embedded.stop()

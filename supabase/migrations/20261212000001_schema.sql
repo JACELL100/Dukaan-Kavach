@@ -372,3 +372,10 @@ create table if not exists public.worker_status (
   data jsonb,
   updated_at timestamptz
 );
+
+create table if not exists public.gateway_state (
+  id int primary key,
+  db text not null,
+  fingerprint text,
+  updated_at timestamptz
+);

@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     openline_url: str = "http://127.0.0.1:8787"
     openline_api_key: str = ""
     openline_device_id: str = ""
+    # CALL_EMBEDDED=true runs gateway + agent + worker inside the API process (Render); see app/calling/embedded.py
+    call_embedded: bool = False
+    openline_public_url: str = ""  # address the phone pairs with, e.g. https://dukaan-kavach-api.onrender.com
+    openline_dir: str = ""  # OpenLine server checkout (default apps/api/.openline/server)
+    openline_node: str = ""  # node binary (default apps/api/.node/bin/node, then PATH)
     call_agent_host: str = "127.0.0.1"
     call_agent_port: int = 9101
     call_agent_ws_url: str = "ws://127.0.0.1:9101/agent"

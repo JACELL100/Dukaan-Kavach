@@ -7,7 +7,7 @@ services:
     plan: free
     region: singapore
     rootDir: apps/api
-    buildCommand: pip install -r requirements.txt
+    buildCommand: bash build.sh  # Python deps + Node 22 + OpenLine gateway (calling line)
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
@@ -25,6 +25,17 @@ services:
         value: https://api.devnet.solana.com
       - key: DEV_AUTH
         value: "0"
+      # calling line inside this service (gateway + voice agent + worker); the phone pairs with this address
+      - key: CALL_EMBEDDED
+        value: "true"
+      - key: OPENLINE_URL
+        value: http://127.0.0.1:8787
+      - key: OPENLINE_PUBLIC_URL
+        value: https://dukaan-kavach-api.onrender.com
+      - key: CALL_SAVE_AUDIO
+        value: "false"
+      - key: OPENLINE_API_KEY  # any long random string; the gateway and worker share it
+        sync: false
       # secrets: set in the Render dashboard (sync: false = never stored in git)
       - key: DATABASE_URL
         sync: false

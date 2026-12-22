@@ -1,4 +1,4 @@
-# Call worker only (runs on the venue laptop next to the OpenLine SIM gateway). Not needed on Render.
+# Calling line: installed on Render by build.sh (CALL_EMBEDDED=true) and on a laptop for `python -m app.calling`.
 -r requirements.txt
 edge-tts>=7.0
 miniaudio>=1.61
