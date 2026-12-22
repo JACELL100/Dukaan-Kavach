@@ -87,6 +87,18 @@ class PlaceCall(BaseModel):
     merchant_id: str
     purpose: str = Field(pattern="^(warning|payout|premium|renewal|assist|test)$")
     lang: str = Field(default="hi", pattern="^(hi|en)$")
+    to_number: str | None = None  # number typed by ops for this one call; default: the shop's saved phone
+
+
+def _phone(raw: str) -> str:
+    d = re.sub(r"\D", "", raw or "")
+    if len(d) == 11 and d.startswith("0"):  # 0 + 10-digit Indian mobile
+        d = d[1:]
+    if len(d) == 10:
+        return "+91" + d
+    if 11 <= len(d) <= 15:
+        return "+" + d
+    raise ApiError(422, "invalid_phone", "Enter a valid mobile number (10 digits, or with country code).")
 
 
 def _context(merchant_id: str, purpose: str) -> dict:
@@ -119,13 +131,16 @@ def place_call(body: PlaceCall, user: User = Depends(actor)):
     m = get_db().one("select phone, call_consent_at from merchants where id = :id", {"id": body.merchant_id})
     if not m:
         raise not_found("merchant")
-    if not m.get("phone") or not m.get("call_consent_at"):
+    # an ops person dialling a number they typed is an explicit, one-off manual call; automatic calls still go
+    # only to the shop's saved, opted-in phone
+    number = _phone(body.to_number) if body.to_number and body.to_number.strip() else None
+    if not number and (not m.get("phone") or not m.get("call_consent_at")):
         raise ApiError(409, "conflict", "Add the shop's phone number and record call consent first")
     row = svc.queue_call(body.merchant_id, body.purpose, context=_context(body.merchant_id, body.purpose), lang=body.lang,
-                         created_by=user.email or "ops", system=False)
+                         to_number=number, created_by=user.email or "ops", system=False)
     if not row:
         raise ApiError(409, "conflict", "Call not queued")
-    return {"id": row["id"], "status": "queued"}
+    return {"id": row["id"], "status": "queued", "to_number": row.get("to_number")}
 
 
 @router.get("/v1/calls/{call_id}")

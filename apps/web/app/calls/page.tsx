@@ -154,7 +154,10 @@ function PlaceCall({ onPlaced }: { onPlaced: (id: string) => void }) {
   };
   const place = async () => {
     setBusy(true); setMsg(null);
-    try { const r = await post<{ id: string }>("/v1/calls", { merchant_id: shopId, purpose, lang }); onPlaced(r.id); setMsg({ ok: true, t: "Queued: the phone will ring in a few seconds." }); }
+    try {
+      const r = await post<{ id: string; to_number?: string }>("/v1/calls", { merchant_id: shopId, purpose, lang, to_number: phone.trim() || null });
+      onPlaced(r.id); setMsg({ ok: true, t: `Calling ${r.to_number ?? phone}: the phone will ring in a few seconds.` });
+    }
     catch (e) { setMsg({ ok: false, t: (e as Error).message }); } finally { setBusy(false); }
   };
   return (
@@ -168,12 +171,12 @@ function PlaceCall({ onPlaced }: { onPlaced: (id: string) => void }) {
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Shop's mobile number" className="num h-10 min-w-0 flex-1 rounded-xl bg-surface-2 px-3 text-[14px] ring-1 ring-inset ring-line outline-none" />
           <Button size="sm" variant="secondary" disabled={busy || phone.replace(/\D/g, "").length < 10} onClick={savePhone}>{ready && phone === shop?.phone ? "Saved" : "Save + consent"}</Button>
         </div>
-        <p className="text-[11px] text-fg-2">Saving records the shopkeeper's opt-in consent with a timestamp. Calls go only to opted-in numbers.</p>
+        <p className="text-[11px] text-fg-2">Call now dials the number in this box. Save + consent stores it on the shop with an opt-in timestamp, which automatic calls require.</p>
         <select value={purpose} onChange={(e) => setPurpose(e.target.value)} className="h-10 w-full rounded-xl bg-surface-2 px-3 text-[14px] ring-1 ring-inset ring-line outline-none">
           {Object.entries(PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <Segmented id="lang" value={lang} onChange={setLang} options={[{ value: "hi", label: "Hindi" }, { value: "en", label: "English" }]} />
-        <Button className="w-full" onClick={place} disabled={busy || !ready}>{busy ? <Loader2 className="size-4 animate-spin" /> : <PhoneCall className="size-4" />} Call now</Button>
+        <Button className="w-full" onClick={place} disabled={busy || phone.replace(/\D/g, "").length < 10}>{busy ? <Loader2 className="size-4 animate-spin" /> : <PhoneCall className="size-4" />} Call now</Button>
         {msg && <p className={cn("text-[13px]", msg.ok ? "text-success" : "text-danger")}>{msg.t}</p>}
       </div>
     </Card>
