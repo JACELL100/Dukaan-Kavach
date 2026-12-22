@@ -9,7 +9,7 @@ create extension if not exists pgcrypto;
 -- identity
 create table if not exists public.profiles (
   id uuid primary key,
-  role text not null default 'merchant' check (role in ('merchant','ops')),
+  role text not null default 'merchant' check (role in ('merchant','ops','insurer')),
   merchant_id uuid null,
   full_name text,
   email text,
@@ -28,7 +28,8 @@ create table if not exists public.wards (
   flood_risk numeric,
   heat_risk numeric,
   trigger_freq_per_year numeric,
-  localities jsonb
+  localities jsonb,
+  city text default 'Mumbai'
 );
 
 -- merchants & sales (simulated sales; real OSM coordinates)
@@ -44,7 +45,9 @@ create table if not exists public.merchants (
   owner_user_id uuid null,
   is_demo boolean default false,
   is_gamer boolean default false,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  phone text,
+  call_consent_at timestamptz
 );
 
 create table if not exists public.daily_sales (
@@ -314,6 +317,70 @@ create index if not exists forecasts_date_idx on public.forecasts (date);
 create index if not exists policies_merchant_idx on public.policies (merchant_id);
 create index if not exists hourly_sales_ts_idx on public.hourly_sales (ts);
 
+-- AI early warnings (rain / heat nowcasts per ward; a heads-up, never a payout trigger)
+create table if not exists public.early_warnings (
+  id uuid primary key,
+  ward_code text not null,
+  as_of date not null,
+  for_date date not null,
+  peril text not null,
+  prob numeric not null,
+  lift numeric,
+  level text not null,
+  message_en text,
+  message_hi text,
+  demo boolean default false,
+  telegram_sent boolean default false,
+  created_at timestamptz default now(),
+  unique (ward_code, for_date, peril)
+);
+
+-- AI calling agent (helper around the product; never part of getting paid). The API queues rows here;
+-- the call worker on the venue laptop (python -m app.calling) dials them through the OpenLine SIM gateway.
+create table if not exists public.calls (
+  id uuid primary key,
+  merchant_id uuid,
+  purpose text not null,
+  ref_id text,
+  channel text default 'phone',
+  status text default 'queued',
+  lang text default 'hi',
+  to_number text,
+  attempts int default 0,
+  not_before timestamptz,
+  gateway_call_id text,
+  error text,
+  context jsonb,
+  outcome jsonb,
+  created_by text,
+  created_at timestamptz default now(),
+  updated_at timestamptz,
+  answered_at timestamptz,
+  ended_at timestamptz,
+  unique (purpose, ref_id, merchant_id)
+);
+
+create table if not exists public.call_turns (
+  id uuid primary key,
+  call_id uuid not null,
+  role text not null,
+  text text,
+  at timestamptz default now()
+);
+
+create table if not exists public.worker_status (
+  id int primary key,
+  data jsonb,
+  updated_at timestamptz
+);
+
+create table if not exists public.gateway_state (
+  id int primary key,
+  db text not null,
+  fingerprint text,
+  updated_at timestamptz
+);
+
 
 -- ===== migrations/20261212000002_rls.sql =====
 -- Row-level security (plan section 6).
@@ -434,6 +501,107 @@ alter table public.events replica identity full;
 insert into storage.buckets (id, name, public)
 values ('models', 'models', false)
 on conflict (id) do nothing;
+
+
+-- ===== migrations/20261220000001_insurer_role_early_warnings.sql =====
+-- Insurer role + AI early warnings.
+do $$
+declare c text;
+begin
+  for c in select conname from pg_constraint
+           where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%role%'
+  loop
+    execute format('alter table public.profiles drop constraint %I', c);
+  end loop;
+end $$;
+alter table public.profiles add constraint profiles_role_check check (role in ('merchant','ops','insurer'));
+
+-- AI early warnings (rain / heat nowcasts per ward; a heads-up, never a payout trigger)
+create table if not exists public.early_warnings (
+  id uuid primary key,
+  ward_code text not null,
+  as_of date not null,
+  for_date date not null,
+  peril text not null,
+  prob numeric not null,
+  lift numeric,
+  level text not null,
+  message_en text,
+  message_hi text,
+  demo boolean default false,
+  telegram_sent boolean default false,
+  created_at timestamptz default now(),
+  unique (ward_code, for_date, peril)
+);
+
+alter table public.early_warnings enable row level security;
+drop policy if exists early_warnings_read on public.early_warnings;
+create policy early_warnings_read on public.early_warnings for select using (auth.uid() is not null);
+
+
+-- ===== migrations/20261220000002_ward_city.sql =====
+alter table public.wards add column if not exists city text default 'Mumbai';
+
+
+-- ===== migrations/20261220000003_calls.sql =====
+drop table if exists public.agent_calls;
+
+-- AI calling agent (helper around the product; never part of getting paid). The API queues rows here;
+-- the call worker on the venue laptop (python -m app.calling) dials them through the OpenLine SIM gateway.
+create table if not exists public.calls (
+  id uuid primary key,
+  merchant_id uuid,
+  purpose text not null,
+  ref_id text,
+  channel text default 'phone',
+  status text default 'queued',
+  lang text default 'hi',
+  to_number text,
+  attempts int default 0,
+  not_before timestamptz,
+  gateway_call_id text,
+  error text,
+  context jsonb,
+  outcome jsonb,
+  created_by text,
+  created_at timestamptz default now(),
+  updated_at timestamptz,
+  answered_at timestamptz,
+  ended_at timestamptz,
+  unique (purpose, ref_id, merchant_id)
+);
+
+create table if not exists public.call_turns (
+  id uuid primary key,
+  call_id uuid not null,
+  role text not null,
+  text text,
+  at timestamptz default now()
+);
+
+create table if not exists public.worker_status (
+  id int primary key,
+  data jsonb,
+  updated_at timestamptz
+);
+
+alter table public.calls enable row level security;
+alter table public.call_turns enable row level security;
+alter table public.worker_status enable row level security;
+alter table public.merchants add column if not exists phone text;
+alter table public.merchants add column if not exists call_consent_at timestamptz;
+create index if not exists call_turns_call on public.call_turns (call_id, at);
+
+
+-- ===== migrations/20261222000001_gateway_state.sql =====
+-- OpenLine gateway pairing (phone credentials, settings), so the calling line survives redeploys of the API.
+create table if not exists public.gateway_state (
+  id int primary key,
+  db text not null,
+  fingerprint text,
+  updated_at timestamptz
+);
+alter table public.gateway_state enable row level security;
 
 
 -- ===== seed/seed.sql =====
